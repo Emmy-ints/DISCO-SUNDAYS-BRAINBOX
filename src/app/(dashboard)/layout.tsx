@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getUserContext } from "@/lib/permissions/context";
 import { signOutAction } from "./actions";
 import { Button } from "@/components/ui/button";
+import { OrgSwitcher } from "@/components/org-switcher";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const context = await getUserContext();
@@ -13,7 +14,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b px-6 py-3">
-        <span className="text-sm font-semibold tracking-tight">DISCO OS</span>
+        <div className="flex items-center gap-4">
+          <span className="text-sm font-semibold tracking-tight">DISCO OS</span>
+          <OrgSwitcher
+            memberships={context.memberships}
+            activeOrganizationId={context.activeMembership?.organization_id}
+          />
+        </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span>{context.profile?.email ?? context.user.email}</span>
           <form action={signOutAction}>

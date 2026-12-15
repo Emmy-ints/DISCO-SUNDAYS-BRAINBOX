@@ -2,11 +2,15 @@
 
 ## Automated checks (run on every change)
 
-- `npx tsc --noEmit` — typecheck
+- `npm run typecheck` — typecheck
 - `npm run lint` — ESLint
 - `npm run build` — production build (also catches server/client boundary
   mistakes Next.js only flags at build time)
 - `npm test` — Vitest unit tests
+
+These four run in CI on every push (`.github/workflows/ci.yml`), without
+any Supabase secret — the build succeeds with no env vars set because every
+route that touches Supabase is request-time dynamic, not build-time static.
 
 ## Row Level Security — how it's actually verified, not assumed
 
@@ -59,10 +63,39 @@ Both were found by actually attempting the operations above, not by
 reading the policy SQL and assuming it was correct — read-only review would
 have missed both.
 
+## Browser end-to-end tests (Playwright)
+
+`tests/e2e/` drives the real pages in a real browser against the live
+**development** Supabase project — not a mock. It covers: sign-in → the
+create-organization prompt → creating an org → seeing it on the dashboard
+with the right role label; a wrong-password attempt being rejected; and a
+signed-out visit to `/dashboard` redirecting to `/sign-in`.
+
+Run it locally with:
+
+```bash
+SUPABASE_SERVICE_ROLE_KEY=<your dev project's service-role key> npm run test:e2e
+```
+
+`tests/e2e/global-setup.ts` uses that key, in a Node script that never
+ships to the browser, to create one throwaway, pre-confirmed test user via
+the Supabase Admin API (`auth.admin.createUser` with `email_confirm:
+true`) — deliberately not by driving the real sign-up form, since that
+requires an actual email confirmation an automated run can't complete, and
+auto-confirming only this one test user leaves the public sign-up flow's
+email requirement untouched. `tests/e2e/global-teardown.ts` deletes the
+organizations that user created (cascading their memberships/divisions/
+audit rows) and then the user itself, every run — same "never leave test
+rows in a project" rule as the RLS testing above.
+
+**Why this isn't wired into CI**: it needs `SUPABASE_SERVICE_ROLE_KEY` as a
+secret, which no CI pipeline is configured with yet, and every run writes
+to the live dev project. Add it to CI only once that secret is deliberately
+provisioned there (a decision for whoever administers the Supabase
+project), not by generating a key default for it.
+
 ## What "tested" does not mean yet
 
-No browser-driven (Playwright) tests exist yet — Phase 1 has been verified
-by direct RLS/SQL testing and a successful production build, not by
-driving the actual sign-up → sign-in → create-organization journey in a
-browser. That is the next verification gap to close before calling any
-user-facing flow "done" per the build guide's definition of done.
+MFA, session-length/inactivity, and branded UI are still open per
+`docs/DECISIONS_NEEDED.md` and `docs/BUILD_PLAN.md` — nothing to test
+there until policy exists to test against.

@@ -42,26 +42,44 @@ export default async function DashboardPage() {
     );
   }
 
+  const active = context.activeMembership;
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Your organizations</h1>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {context.memberships.map((membership) => (
-          <Card key={membership.id}>
-            <CardHeader>
-              <CardTitle>{membership.organization.name}</CardTitle>
-              <CardDescription>{ROLE_LABELS[membership.role]}</CardDescription>
-            </CardHeader>
-            <CardFooter className="text-xs text-muted-foreground">
-              Member since {new Date(membership.created_at).toLocaleDateString()}
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Division workspaces (studio, artist development, radio, events, digital media) are not
-        built yet — see the feature register for what&apos;s planned next.
-      </p>
+      {active && (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{active.organization.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            You are {ROLE_LABELS[active.role]} here. Division workspaces (studio, artist
+            development, radio, events, digital media) are not built yet — see the feature
+            register for what&apos;s planned next.
+          </p>
+        </div>
+      )}
+
+      {context.memberships.length > 1 && (
+        <div>
+          <h2 className="mb-3 text-sm font-medium text-muted-foreground">
+            All your organizations
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {context.memberships.map((membership) => (
+              <Card
+                key={membership.id}
+                className={membership.organization_id === active?.organization_id ? "border-primary" : ""}
+              >
+                <CardHeader>
+                  <CardTitle>{membership.organization.name}</CardTitle>
+                  <CardDescription>{ROLE_LABELS[membership.role]}</CardDescription>
+                </CardHeader>
+                <CardFooter className="text-xs text-muted-foreground">
+                  Member since {new Date(membership.created_at).toLocaleDateString()}
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

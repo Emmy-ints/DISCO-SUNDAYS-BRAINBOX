@@ -40,8 +40,13 @@ Postgres Row Level Security, not by keeping that key secret.
 | `npm run build`        | Production build                |
 | `npm start`            | Run the production build        |
 | `npm run lint`         | ESLint                          |
-| `npx tsc --noEmit`     | Typecheck                       |
+| `npm run typecheck`    | Typecheck                       |
 | `npm test`             | Unit tests (Vitest)             |
+| `npm run test:e2e`     | Browser E2E tests (Playwright) — needs `SUPABASE_SERVICE_ROLE_KEY` locally, see `docs/TESTING.md` |
+
+Lint, typecheck, unit tests, and the production build run in CI on every push
+(`.github/workflows/ci.yml`). The E2E suite is not in CI — it exercises the
+real dev Supabase project and needs a secret CI isn't configured with.
 
 ## Database
 

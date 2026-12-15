@@ -25,6 +25,7 @@ history of what was decided and when stays visible.
 | 16 | Vercel: confirm plan (Hobby is personal/non-commercial only per its own terms; this is a commercial platform) before production deploy | Any production go-live | **Open** |
 | 17 | Background job runtime choice (none evaluated yet — e.g. Trigger.dev vs. Vercel-native) | Phase 7 | **Open** |
 | 18 | Brand colours, typography, and the rest of the design system (currently a neutral placeholder palette) | Any phase doing visible UI work, cosmetically — not blocking functionally | **Open** |
+| 19 | MFA requirement (which roles, if any), session length/inactivity timeout, employee offboarding procedure (build guide Section 14) | Security hardening before real staff/client data at scale; not blocking Phase 1/2 functionally | **Open** |
 
 Add new rows as later phases surface more decisions; never resolve one by
 guessing a number, policy, or eligibility rule in code or copy.

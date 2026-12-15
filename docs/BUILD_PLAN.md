@@ -23,15 +23,21 @@ Done:
   schema with RLS, verified (see `docs/TESTING.md`).
 - Dashboard shell: create an organization (becomes owner), list the
   organizations you belong to and your role in each.
+- Active-org switcher: a multi-org user's selection persists (cookie,
+  re-validated against their real memberships on every read) and the
+  dashboard now highlights the current org instead of just listing them.
+- CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests, and
+  production build run on every push.
+- Browser end-to-end test (Playwright) of sign-in → create-organization →
+  dashboard, plus a wrong-password-rejected and a signed-out-redirect case
+  (`tests/e2e/`, not wired into CI — see `docs/TESTING.md` for why).
 
-Not done yet:
+Not done yet, deliberately — each needs a decision, not an engineering guess:
 - MFA, session-length/inactivity policy, employee offboarding flow
   (Section 14 of the build guide) — no business policy decided yet.
-- Org switcher beyond "list of orgs" (no "active org" concept persisted).
-- Branded design tokens (currently a neutral placeholder palette).
-- Any automated browser (Playwright) test of the sign-up → create-org
-  journey.
-- CI (lint/typecheck/build/test on every push) is not wired up yet.
+- Branded design tokens (currently a neutral placeholder palette) — open
+  decision #18 in `docs/DECISIONS_NEEDED.md`; doesn't block any
+  functionality, so left for whenever branding is actually decided.
 
 ## Phase 2 — shared work foundation (not started)
 
