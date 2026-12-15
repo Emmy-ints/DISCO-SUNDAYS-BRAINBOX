@@ -1,0 +1,68 @@
+# Testing
+
+## Automated checks (run on every change)
+
+- `npx tsc --noEmit` — typecheck
+- `npm run lint` — ESLint
+- `npm run build` — production build (also catches server/client boundary
+  mistakes Next.js only flags at build time)
+- `npm test` — Vitest unit tests
+
+## Row Level Security — how it's actually verified, not assumed
+
+A migration that adds or changes RLS is not considered done until it has
+been exercised as more than one role in the **live development Supabase
+project**, via `mcp__Supabase__execute_sql`, using simulated JWT claims:
+
+```sql
+select set_config('request.jwt.claims', json_build_object('sub','<user-uuid>','role','authenticated')::text, false);
+set role authenticated;
+-- ... assertions as that user ...
+reset role;
+```
+
+`auth.uid()` reads `request.jwt.claims ->> 'sub'`, so this reproduces
+exactly what PostgREST sets up per request, without needing a real
+password-based session. Any test user referenced this way must actually
+exist in `auth.users` (foreign keys require it) — insert minimal throwaway
+rows, run the assertions, then **delete them again** in the same session
+(cascades clean up their memberships/orgs/audit rows). Never leave test
+rows in a project, dev or production.
+
+For each new policy, verify at minimum:
+
+- The intended role **can** do the allowed thing (positive case).
+- A user with no relationship to the record **cannot** read or write it
+  (cross-tenant isolation — this is the one that actually matters).
+- `anon` (signed out) gets nothing.
+- Any privilege-escalation path that looks plausible (e.g. "can a lower
+  role grant itself a higher one by inserting/updating its own row?") is
+  tried and confirmed blocked.
+
+### What this caught during the Phase 1 foundation build
+
+- `anon`/`authenticated` initially lacked `EXECUTE` on the `SECURITY
+  DEFINER` helper functions used inside RLS policies, which turned a
+  "no rows" case into a hard Postgres permission error instead — fixed by
+  granting `EXECUTE` on `is_org_member`/`has_org_role` to both roles (they
+  only ever report facts about the *caller's own* membership, so this is
+  safe) while keeping `create_organization` restricted to `authenticated`
+  and trigger-only functions ungrantable to anyone.
+- Deleting an organization failed outright: the cascade-delete of its
+  memberships fired an audit trigger that tried to log against the
+  organization that was disappearing in the same statement, violating
+  `audit_log`'s own foreign key. Fixed by skipping that specific log entry
+  when the parent organization no longer exists (the org deletion itself is
+  the meaningful event; see `20261215090200_fix_audit_trigger_on_cascade_delete.sql`).
+
+Both were found by actually attempting the operations above, not by
+reading the policy SQL and assuming it was correct — read-only review would
+have missed both.
+
+## What "tested" does not mean yet
+
+No browser-driven (Playwright) tests exist yet — Phase 1 has been verified
+by direct RLS/SQL testing and a successful production build, not by
+driving the actual sign-up → sign-in → create-organization journey in a
+browser. That is the next verification gap to close before calling any
+user-facing flow "done" per the build guide's definition of done.
