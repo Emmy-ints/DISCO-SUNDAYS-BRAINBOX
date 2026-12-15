@@ -1,0 +1,156 @@
+import { notFound, redirect } from "next/navigation";
+import { getUserContext } from "@/lib/permissions/context";
+import { createClient } from "@/lib/supabase/server";
+import { canDeleteContacts, canReadWriteContacts } from "@/lib/permissions/roles";
+import {
+  addContactMethodAction,
+  deleteContactAction,
+  deleteContactMethodAction,
+  updateContactAction,
+} from "../actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default async function ContactDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const context = await getUserContext();
+  if (!context) redirect("/sign-in");
+
+  const active = context.activeMembership;
+  if (!active) redirect("/dashboard");
+  if (!canReadWriteContacts(active.role)) redirect("/dashboard/contacts");
+
+  const supabase = await createClient();
+  const [{ data: contact, error: contactError }, { data: methods, error: methodsError }] =
+    await Promise.all([
+      supabase
+        .from("contacts")
+        .select("*")
+        .eq("id", id)
+        .eq("organization_id", active.organization_id)
+        .maybeSingle(),
+      supabase
+        .from("contact_methods")
+        .select("*")
+        .eq("contact_id", id)
+        .order("created_at"),
+    ]);
+
+  if (contactError) throw new Error(contactError.message);
+  if (methodsError) throw new Error(methodsError.message);
+  if (!contact) notFound();
+
+  const canDelete = canDeleteContacts(active.role);
+
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>{contact.display_name}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={updateContactAction} className="flex flex-col gap-4">
+            <input type="hidden" name="contact_id" value={contact.id} />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="display_name">Name</Label>
+              <Input id="display_name" name="display_name" defaultValue={contact.display_name} required />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="company">Company</Label>
+              <Input id="company" name="company" defaultValue={contact.company ?? ""} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="source">Source</Label>
+              <Input id="source" name="source" defaultValue={contact.source ?? ""} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="notes">Notes</Label>
+              <Textarea id="notes" name="notes" rows={4} defaultValue={contact.notes ?? ""} />
+            </div>
+            <Button type="submit">Save changes</Button>
+          </form>
+        </CardContent>
+        {canDelete && (
+          <CardFooter className="justify-end border-t pt-4">
+            <form action={deleteContactAction}>
+              <input type="hidden" name="contact_id" value={contact.id} />
+              <Button type="submit" variant="destructive" size="sm">
+                Delete contact
+              </Button>
+            </form>
+          </CardFooter>
+        )}
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Contact methods</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {methods && methods.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {methods.map((method) => (
+                <li
+                  key={method.id}
+                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                >
+                  <span>
+                    <span className="text-muted-foreground">{method.method_type}:</span>{" "}
+                    {method.value}
+                    {method.is_primary && (
+                      <span className="ml-2 text-xs text-muted-foreground">(primary)</span>
+                    )}
+                  </span>
+                  {canDelete && (
+                    <form action={deleteContactMethodAction}>
+                      <input type="hidden" name="contact_id" value={contact.id} />
+                      <input type="hidden" name="method_id" value={method.id} />
+                      <Button type="submit" variant="ghost" size="sm">
+                        Remove
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No contact methods yet.</p>
+          )}
+
+          <form action={addContactMethodAction} className="flex flex-col gap-3 border-t pt-4">
+            <input type="hidden" name="contact_id" value={contact.id} />
+            <div className="flex gap-3">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="method_type">Type</Label>
+                <Select id="method_type" name="method_type" defaultValue="email">
+                  <option value="email">Email</option>
+                  <option value="phone">Phone</option>
+                  <option value="other">Other</option>
+                </Select>
+              </div>
+              <div className="flex flex-[2] flex-col gap-1.5">
+                <Label htmlFor="value">Value</Label>
+                <Input id="value" name="value" required />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" name="is_primary" className="h-4 w-4 rounded border-input" />
+              Primary
+            </label>
+            <Button type="submit" variant="secondary">
+              Add contact method
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

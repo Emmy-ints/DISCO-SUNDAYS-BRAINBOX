@@ -111,8 +111,11 @@ have missed both.
 `tests/e2e/` drives the real pages in a real browser against the live
 **development** Supabase project — not a mock. It covers: sign-in → the
 create-organization prompt → creating an org → seeing it on the dashboard
-with the right role label; a wrong-password attempt being rejected; and a
-signed-out visit to `/dashboard` redirecting to `/sign-in`.
+with the right role label; a wrong-password attempt being rejected; a
+signed-out visit to `/dashboard` redirecting to `/sign-in`; and (since
+Phase 2 slice 1) creating, editing, and deleting a CRM contact and
+managing its contact methods (`tests/e2e/contacts.spec.ts`) as the org's
+owner.
 
 Run it locally with:
 
@@ -151,6 +154,29 @@ itself works fine, that proxy clobbering the browser's real Authorization
 header is why — exclude the Supabase host from the proxy for the test run
 (`NO_PROXY`/`no_proxy`, additively, alongside `npm run test:e2e`), don't
 touch the proxy or the app's key format to work around it.
+
+**Two more sandbox-only quirks worth naming, so a future run doesn't waste
+time rediscovering them**:
+
+- `SUPABASE_SERVICE_ROLE_KEY`'s actual *value* doesn't matter in this
+  sandbox — `createE2eAdminClient()` only checks that it's non-empty
+  before building the admin client, and the proxy's host-wide credential
+  injection (see above) overwrites whatever is actually sent on the wire
+  once the request reaches the Supabase host. Any non-empty placeholder
+  string works; on a developer's own machine (no such proxy) it must be
+  the real secret, since nothing would substitute it there.
+- Neither `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, nor
+  `SUPABASE_SERVICE_ROLE_KEY` are loaded from `.env.local` automatically
+  for `global-setup.ts`/`global-teardown.ts` — Playwright's config loads
+  no `.env` file, unlike `next dev`/`next build`, which load it for the
+  app itself. Source `.env.local` into the shell first (e.g. `set -a &&
+  source .env.local && set +a`) before running `npm run test:e2e`, in the
+  same command as the other variables above.
+- This sandbox's pre-installed Chromium build (`/opt/pw-browsers/chromium`)
+  doesn't match the exact revision Playwright's `chromium_headless_shell`
+  wants by default, which fails with "Executable doesn't exist". Set
+  `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` (already read by
+  `playwright.config.ts`) alongside the other variables.
 
 **Why this isn't wired into CI**: it needs `SUPABASE_SERVICE_ROLE_KEY` as a
 secret, which no CI pipeline is configured with yet, and every run writes

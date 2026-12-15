@@ -25,6 +25,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span>{context.profile?.email ?? context.user.email}</span>
+          <Link href="/dashboard/contacts" className="hover:underline">
+            Contacts
+          </Link>
           <Link href="/dashboard/account/security" className="hover:underline">
             Security
           </Link>

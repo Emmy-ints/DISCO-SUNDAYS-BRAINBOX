@@ -55,10 +55,10 @@ Started as soon as MFA was fully built, tested (RLS live and the full
 browser flow, both passing) and documented — see `docs/MFA.md` and
 `docs/TESTING.md`.
 
-Slice 1 (CRM contacts) in progress: schema + RLS, then the UI, then tests
-— each slice follows the same rule as Phase 1: no RLS policy ships
-without being exercised as more than one role, live, per
-`docs/TESTING.md`.
+Slice 1 (CRM contacts) **done**: schema + RLS (RLS-verified live across
+roles), the list/create/view/edit UI, and a browser E2E test
+(`tests/e2e/contacts.spec.ts`) — see `docs/TESTING.md` and
+`docs/FEATURE_REGISTER.md`. Next slice: projects/tasks.
 
 ## Phase 3 — studio operating workflows (blocked)
 

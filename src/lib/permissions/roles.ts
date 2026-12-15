@@ -22,3 +22,26 @@ export const ORG_MANAGING_ROLES: MembershipRole[] = ["owner", "org_admin"];
 export function canManageOrg(role: MembershipRole | undefined): boolean {
   return !!role && ORG_MANAGING_ROLES.includes(role);
 }
+
+/**
+ * Mirrors the RLS policies in supabase/migrations/20261216090000_crm_contacts.sql
+ * — these are UI conveniences only (hide buttons the caller couldn't use
+ * anyway); RLS is what actually enforces this, not these checks. See
+ * docs/DECISIONS_NEEDED.md #21.
+ */
+export const CONTACTS_READ_WRITE_ROLES: MembershipRole[] = [
+  "owner",
+  "org_admin",
+  "division_manager",
+  "staff",
+  "finance",
+];
+export const CONTACTS_DELETE_ROLES: MembershipRole[] = ["owner", "org_admin"];
+
+export function canReadWriteContacts(role: MembershipRole | undefined): boolean {
+  return !!role && CONTACTS_READ_WRITE_ROLES.includes(role);
+}
+
+export function canDeleteContacts(role: MembershipRole | undefined): boolean {
+  return !!role && CONTACTS_DELETE_ROLES.includes(role);
+}
