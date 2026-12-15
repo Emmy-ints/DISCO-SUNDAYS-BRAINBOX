@@ -1,6 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
+import { createE2eAdminClient } from "./service-role-client";
 
 const FIXTURE_PATH = path.join(__dirname, ".auth", "test-user.json");
 
@@ -9,15 +9,14 @@ const FIXTURE_PATH = path.join(__dirname, ".auth", "test-user.json");
  * ever leaves rows behind in the dev project — same rule as the manual RLS
  * testing in docs/TESTING.md. Deleting the owned organizations first lets
  * their cascades (memberships, divisions, audit_log) clean themselves up
- * before the user row itself is removed.
+ * before the user row itself is removed. The user's MFA factors and
+ * recovery codes are cleaned up automatically by deleting the user itself.
  */
 export default async function globalTeardown() {
   if (!fs.existsSync(FIXTURE_PATH)) return;
 
   const { id } = JSON.parse(fs.readFileSync(FIXTURE_PATH, "utf-8")) as { id: string };
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  const admin = createClient(url, serviceRoleKey);
+  const admin = createE2eAdminClient();
 
   const { data: memberships } = await admin
     .from("memberships")
@@ -31,4 +30,9 @@ export default async function globalTeardown() {
 
   await admin.auth.admin.deleteUser(id);
   fs.rmSync(FIXTURE_PATH);
+
+  const secretFixture = path.join(__dirname, ".auth", "mfa-secret.json");
+  const codesFixture = path.join(__dirname, ".auth", "recovery-codes.json");
+  if (fs.existsSync(secretFixture)) fs.rmSync(secretFixture);
+  if (fs.existsSync(codesFixture)) fs.rmSync(codesFixture);
 }

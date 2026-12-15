@@ -77,7 +77,17 @@ export function MfaSecurityPanel({
     setError(null);
     setLoading(true);
     const supabase = createClient();
-    const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp" });
+
+    // A previous enrollment attempt that was abandoned before verification
+    // (wrong code, closed tab, etc.) leaves an "unverified" totp factor
+    // behind, and Supabase enforces a unique friendly name per user even
+    // across unverified factors — listFactors() doesn't surface them to
+    // find and clean up, so instead every attempt gets its own name to
+    // avoid colliding with one left over from an earlier attempt.
+    const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: `totp-${Date.now()}`,
+    });
 
     if (enrollError || !data) {
       setError(enrollError?.message ?? "Could not start enrollment.");

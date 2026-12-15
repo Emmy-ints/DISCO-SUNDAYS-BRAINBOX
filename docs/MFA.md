@@ -129,19 +129,11 @@ code review alone. As of this writing:
   recovery-code generation, one-time redemption, reuse rejection,
   cross-user isolation rejection, and bogus-code rejection; `anon` access
   degrading to zero rows rather than a hard permission error.
-- **Not yet verified**: a real, interactive enroll → verify → sign-in →
-  recovery browser flow (the "real flows" the original request asked for
-  beyond the database layer), and the recovery action's force-unenroll
-  step against the actual Admin API. Both need a working
-  `SUPABASE_SERVICE_ROLE_KEY` — one to create a pre-confirmed throwaway
-  test user (real sign-up requires email confirmation, which this dev
-  project's mailer rate-limits well below what a test run needs), the
-  other to exercise the same Admin-API call `recoverMfaAction` makes in
-  production. The key saved in this environment is currently being
-  **rejected by Supabase itself** (not a propagation delay — confirmed via
-  the network proxy's own diagnostic header), so this is blocked on the
-  business owner supplying the project's actual service-role secret (see
-  "What the business owner needs to set up" above), not on anything
-  further to build. **MFA should not be reported as fully tested until
-  this is resolved and the flows in `tests/e2e/mfa.spec.ts` have actually
-  run and passed.**
+- **Verified live, in a real browser** (`tests/e2e/mfa.spec.ts`, run and
+  passing — see `docs/TESTING.md` for the full status and the real bugs
+  this surfaced and fixed): enroll → a wrong code rejected → a correct
+  code verifying and revealing recovery codes → sign-out/sign-in
+  requiring the `/mfa/verify` challenge, a wrong code rejected there too
+  → recovery by code, including that the same code can't be reused. This
+  also exercises the recovery action's force-unenroll step against the
+  real Admin API, in production code, not a mock.

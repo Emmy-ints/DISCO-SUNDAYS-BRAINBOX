@@ -6,12 +6,19 @@ import { defineConfig, devices } from "@playwright/test";
  * user — see tests/e2e/global-setup.ts and docs/TESTING.md. Deliberately
  * not wired into CI: it mutates live dev data and needs a secret no CI
  * pipeline is configured with yet. Run it locally with `npm run test:e2e`.
+ *
+ * `workers: 1` is required, not just an optimization: every spec file
+ * shares the one throwaway test user global-setup.ts creates, and mutates
+ * its real account state (organizations, MFA factors) across files, not
+ * just within one — two files running concurrently raced against the same
+ * account and produced spurious failures.
  */
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
   globalTeardown: "./tests/e2e/global-teardown.ts",
   fullyParallel: false,
+  workers: 1,
   retries: 0,
   reporter: "list",
   use: {

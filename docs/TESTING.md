@@ -77,16 +77,37 @@ Run it locally with:
 SUPABASE_SERVICE_ROLE_KEY=<your dev project's service-role key> npm run test:e2e
 ```
 
-`tests/e2e/global-setup.ts` uses that key, in a Node script that never
-ships to the browser, to create one throwaway, pre-confirmed test user via
-the Supabase Admin API (`auth.admin.createUser` with `email_confirm:
-true`) — deliberately not by driving the real sign-up form, since that
-requires an actual email confirmation an automated run can't complete, and
+`tests/e2e/global-setup.ts` uses that key, via the shared helper in
+`tests/e2e/service-role-client.ts`, in a Node script that never ships to
+the browser, to create one throwaway, pre-confirmed test user via the
+Supabase Admin API (`auth.admin.createUser` with `email_confirm: true`) —
+deliberately not by driving the real sign-up form, since that requires an
+actual email confirmation an automated run can't complete, and
 auto-confirming only this one test user leaves the public sign-up flow's
 email requirement untouched. `tests/e2e/global-teardown.ts` deletes the
 organizations that user created (cascading their memberships/divisions/
-audit rows) and then the user itself, every run — same "never leave test
+audit rows), its MFA factors and recovery codes (also cascaded by deleting
+the user), and then the user itself, every run — same "never leave test
 rows in a project" rule as the RLS testing above.
+
+**Running this in a cloud dev session that routes outbound HTTPS through a
+local credential-injecting proxy** (as opposed to a developer's own
+machine, which has no such proxy): that proxy injects a saved secret into
+the `Authorization` header of *any* request to the Supabase host, which
+breaks the *browser's own* authenticated calls (it isn't just a Node
+thing — Chromium honors `HTTPS_PROXY`/`https_proxy` too). The app's own
+service-role client (`src/lib/supabase/admin.ts`,
+`tests/e2e/service-role-client.ts`) opts into that proxy deliberately
+(via a dispatcher scoped to just that client) to get the real secret
+injected without ever seeing its value; everything else — the browser,
+and the Next server's ordinary per-user Supabase clients — needs to reach
+Supabase directly, unaffected by it. If tests in that kind of sandbox fail
+with GoTrue's `invalid claim: missing sub claim` on an endpoint that
+validates the caller's own JWT (e.g. `/auth/v1/factors`) while sign-in
+itself works fine, that proxy clobbering the browser's real Authorization
+header is why — exclude the Supabase host from the proxy for the test run
+(`NO_PROXY`/`no_proxy`, additively, alongside `npm run test:e2e`), don't
+touch the proxy or the app's key format to work around it.
 
 **Why this isn't wired into CI**: it needs `SUPABASE_SERVICE_ROLE_KEY` as a
 secret, which no CI pipeline is configured with yet, and every run writes
@@ -108,34 +129,52 @@ See `docs/MFA.md` for the design. Testing status, split by layer:
   else); recovery-code generation, one-time redemption, reuse rejection,
   cross-user isolation, and bogus-code rejection; `anon` degrading to zero
   rows rather than a hard permission error.
-- **Browser E2E (`tests/e2e/mfa.spec.ts`) — written, not yet run to
-  completion.** It drives the real enrollment UI, computes real TOTP codes
-  from the secret Supabase returns (`tests/e2e/totp.ts` — a small
-  dependency-free RFC 6238 implementation, not otpauth/a mocked clock), and
-  covers: the reminder banner and its dismissal; a wrong code rejected
-  during enrollment; a correct code enrolling and revealing recovery codes;
-  sign-out/sign-in requiring the `/mfa/verify` challenge, a wrong code
-  rejected there too; and recovery by code, including that the same code
-  can't be reused afterward.
+- **Browser E2E (`tests/e2e/mfa.spec.ts`) — written, and run to a real,
+  passing completion**, live against the dev Supabase project, real
+  Chromium, no mocked auth or stubbed TOTP: all 5 tests pass, alongside
+  all 3 of `auth-flow.spec.ts` (8/8), repeatably. It drives the real
+  enrollment UI, computes real TOTP codes from the secret Supabase returns
+  (`tests/e2e/totp.ts` — a small dependency-free RFC 6238 implementation),
+  and covers: the reminder banner and its dismissal; a wrong code rejected
+  during enrollment; a correct code enrolling and revealing recovery
+  codes; sign-out/sign-in requiring the `/mfa/verify` challenge, a wrong
+  code rejected there too; and recovery by code, including that the same
+  code can't be reused afterward.
 
-  **It cannot currently run past `global-setup.ts`'s first step** (creating
-  the pre-confirmed test user), because the `SUPABASE_SERVICE_ROLE_KEY`
-  configured for this environment is rejected by Supabase — confirmed by
-  actually running it:
+  Getting this suite to actually run and pass (not just be written) found
+  and fixed three real bugs, none of them visible from reading the code:
 
-  ```
-  Error: Failed to create E2E test user: Invalid API key
-  ```
+  1. **A real application bug**, not an environment artifact: starting
+     enrollment a second time (e.g. after entering a wrong code the first
+     time and trying again) failed with `A factor with the friendly name
+     "" for this user already exists`. `supabase.auth.mfa.enroll()`
+     defaults every factor to the same empty friendly name, and Supabase
+     enforces that name's uniqueness across *all* factors for a user —
+     including unverified, abandoned ones that `listFactors()` doesn't
+     even return, so there was no way to find and clean one up first.
+     Fixed in `MfaSecurityPanel.startEnroll` by giving every enrollment
+     attempt its own `friendlyName` (`totp-${Date.now()}`), which this
+     project never surfaces to the user anyway. This is a real,
+     production-relevant fix — anyone who mistypes their first code and
+     clicks "Add authenticator app" again would have hit it.
+  2. Node's built-in `fetch` doesn't honor `HTTPS_PROXY` the way curl
+     does, and this cloud session's own service-role calls needed it to
+     (see the proxy note above) — fixed with a dispatcher scoped to only
+     the admin/service-role clients.
+  3. The cloud session's proxy also intercepts the *browser's* traffic to
+     the same host, which broke real in-browser calls to
+     `/auth/v1/factors` specifically (an endpoint that validates the
+     caller's own JWT, unlike sign-in) — worked around for test runs by
+     excluding that host from the proxy, not by changing the app (see the
+     proxy note above).
 
-  This is not a code issue to fix here: it needs the project's real
-  service-role secret (Supabase Dashboard → Project Settings → API keys →
-  `service_role`, **not** the anon/publishable key), set as this
-  environment's saved credential for `ombmewirkwqssvfjehxe.supabase.co`.
-  **Do not treat MFA as fully tested — and do not start Phase 2 on the
-  strength of this document alone — until this has actually been run and
-  passed.** The existing `auth-flow.spec.ts` suite is blocked by the same
-  issue (it uses the same `global-setup.ts`), so this isn't new: it was
-  true, silently, since Phase 1.
+  A sandbox-specific anon-key swap was tried and discarded as a red
+  herring along the way: switching `NEXT_PUBLIC_SUPABASE_ANON_KEY` from
+  the new `sb_publishable_...` format to the legacy JWT-format anon key
+  looked like it fixed the MFA failure, but didn't — the real cause was
+  (3) above, confirmed by reproducing and fixing it with the original
+  publishable key once the proxy was out of the way. Both `.env.local` and
+  the Vercel project env var were reverted to the publishable key.
 
 ## What "tested" does not mean yet
 

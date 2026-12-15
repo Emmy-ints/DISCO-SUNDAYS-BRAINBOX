@@ -1,6 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
+import { createE2eAdminClient } from "./service-role-client";
 
 const FIXTURE_PATH = path.join(__dirname, ".auth", "test-user.json");
 
@@ -16,17 +16,7 @@ const FIXTURE_PATH = path.join(__dirname, ".auth", "test-user.json");
  * is untouched.
  */
 export default async function globalSetup() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !serviceRoleKey) {
-    throw new Error(
-      "E2E tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY " +
-        "set locally (the service-role key is never committed — see docs/TESTING.md).",
-    );
-  }
-
-  const admin = createClient(url, serviceRoleKey);
+  const admin = createE2eAdminClient();
   const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = `E2e-${Math.random().toString(36).slice(2, 12)}!`;
 
