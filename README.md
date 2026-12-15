@@ -5,12 +5,13 @@ and future businesses — recording & audio production, artist development &
 label services, publishing & sync licensing (off until activated), radio &
 media, live events, and digital media/content/technology.
 
-**Status: Phase 1 foundation.** Sign-up/sign-in, multi-organization
-membership with Row Level Security, and the six divisions (seeded per
-organization, Publishing & Sync Licensing disabled by default) exist and are
-verified. No division workflow (studio bookings, CRM, radio scheduling,
-events, finance, etc.) is built yet — those require business-policy
-decisions first. See `docs/DECISIONS_NEEDED.md` and `docs/FEATURE_REGISTER.md`.
+**Status: Phase 1 foundation + MFA.** Sign-up/sign-in, multi-organization
+membership with Row Level Security, the six divisions (seeded per
+organization, Publishing & Sync Licensing disabled by default), and
+optional, per-org/per-role-configurable MFA (see `docs/MFA.md`) exist. No
+division workflow (studio bookings, CRM, radio scheduling, events, finance,
+etc.) is built yet — those require business-policy decisions first. See
+`docs/DECISIONS_NEEDED.md` and `docs/FEATURE_REGISTER.md`.
 
 ## Stack
 
@@ -30,7 +31,11 @@ npm run dev
 
 No secret values are required for local development — the anon/publishable
 key is safe to expose to the browser; all access control is enforced by
-Postgres Row Level Security, not by keeping that key secret.
+Postgres Row Level Security, not by keeping that key secret. The one
+exception is `SUPABASE_SERVICE_ROLE_KEY` (server-only, never
+`NEXT_PUBLIC_`): needed for the MFA recovery flow's force-remove-lost-factor
+step (`src/lib/supabase/admin.ts`) and for E2E tests — see `docs/MFA.md`
+and `docs/TESTING.md`.
 
 ## Scripts
 

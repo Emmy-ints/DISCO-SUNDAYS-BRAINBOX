@@ -94,8 +94,51 @@ to the live dev project. Add it to CI only once that secret is deliberately
 provisioned there (a decision for whoever administers the Supabase
 project), not by generating a key default for it.
 
+## MFA
+
+See `docs/MFA.md` for the design. Testing status, split by layer:
+
+- **RLS/DB layer — verified live**, against the real dev project, the same
+  way as the rest of this document (simulated JWT claims, `aal1` vs
+  `aal2`): AAL-gated mutation enforcement for organization rename,
+  division toggle, and membership insert (blocked at `aal1`, allowed at
+  `aal2`); the pre-existing owner-grant sub-check still composes correctly
+  under the new gate; per-role/per-org configurability (changing
+  `mfa_required_roles` changes behavior for exactly the roles listed, nothing
+  else); recovery-code generation, one-time redemption, reuse rejection,
+  cross-user isolation, and bogus-code rejection; `anon` degrading to zero
+  rows rather than a hard permission error.
+- **Browser E2E (`tests/e2e/mfa.spec.ts`) — written, not yet run to
+  completion.** It drives the real enrollment UI, computes real TOTP codes
+  from the secret Supabase returns (`tests/e2e/totp.ts` — a small
+  dependency-free RFC 6238 implementation, not otpauth/a mocked clock), and
+  covers: the reminder banner and its dismissal; a wrong code rejected
+  during enrollment; a correct code enrolling and revealing recovery codes;
+  sign-out/sign-in requiring the `/mfa/verify` challenge, a wrong code
+  rejected there too; and recovery by code, including that the same code
+  can't be reused afterward.
+
+  **It cannot currently run past `global-setup.ts`'s first step** (creating
+  the pre-confirmed test user), because the `SUPABASE_SERVICE_ROLE_KEY`
+  configured for this environment is rejected by Supabase — confirmed by
+  actually running it:
+
+  ```
+  Error: Failed to create E2E test user: Invalid API key
+  ```
+
+  This is not a code issue to fix here: it needs the project's real
+  service-role secret (Supabase Dashboard → Project Settings → API keys →
+  `service_role`, **not** the anon/publishable key), set as this
+  environment's saved credential for `ombmewirkwqssvfjehxe.supabase.co`.
+  **Do not treat MFA as fully tested — and do not start Phase 2 on the
+  strength of this document alone — until this has actually been run and
+  passed.** The existing `auth-flow.spec.ts` suite is blocked by the same
+  issue (it uses the same `global-setup.ts`), so this isn't new: it was
+  true, silently, since Phase 1.
+
 ## What "tested" does not mean yet
 
-MFA, session-length/inactivity, and branded UI are still open per
+Session-length/inactivity policy and branded UI are still open per
 `docs/DECISIONS_NEEDED.md` and `docs/BUILD_PLAN.md` — nothing to test
 there until policy exists to test against.

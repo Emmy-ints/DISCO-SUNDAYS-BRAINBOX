@@ -33,6 +33,17 @@ underlying table (`supabase/migrations/20261215090000_foundation.sql`), not
 an application-layer check — a direct REST or RPC call is bound by the same
 rules as the app UI. See `docs/TESTING.md` for how each rule is verified.
 
+### MFA step-up
+
+Since `supabase/migrations/20261215100000_mfa.sql`, the mutations above
+that are gated to `owner`/`org_admin` (organization rename/delete,
+membership insert/update/delete, division toggle) additionally require the
+session to be at AAL2 (a completed MFA challenge) **when the caller's role
+is in that organization's `mfa_required_roles`** — `{owner, org_admin}` by
+default, configurable per organization from Account Security. Reads and
+sign-in are never gated by this. See `docs/MFA.md` for the full design and
+why this default was chosen.
+
 ## Open for later phases
 
 - Fine-grained scoping once division-specific tables exist (e.g. a

@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUserContext } from "@/lib/permissions/context";
 import { signOutAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { OrgSwitcher } from "@/components/org-switcher";
+import { MfaReminderBanner } from "@/components/mfa/mfa-reminder-banner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const context = await getUserContext();
@@ -23,6 +25,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span>{context.profile?.email ?? context.user.email}</span>
+          <Link href="/dashboard/account/security" className="hover:underline">
+            Security
+          </Link>
           <form action={signOutAction}>
             <Button type="submit" variant="ghost" size="sm">
               Sign out
@@ -30,6 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </div>
       </header>
+      <MfaReminderBanner reminderSnoozedUntil={context.profile?.mfa_reminder_snoozed_until ?? null} />
       <main className="flex-1 bg-muted/20 p-6">{children}</main>
     </div>
   );

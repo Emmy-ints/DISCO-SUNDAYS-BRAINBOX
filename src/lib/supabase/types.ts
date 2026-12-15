@@ -142,10 +142,35 @@ export type Database = {
           },
         ]
       }
+      mfa_recovery_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       organizations: {
         Row: {
           created_at: string
           id: string
+          mfa_required_roles: Database["public"]["Enums"]["membership_role"][]
           name: string
           slug: string
           updated_at: string
@@ -153,6 +178,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          mfa_required_roles?: Database["public"]["Enums"]["membership_role"][]
           name: string
           slug: string
           updated_at?: string
@@ -160,6 +186,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          mfa_required_roles?: Database["public"]["Enums"]["membership_role"][]
           name?: string
           slug?: string
           updated_at?: string
@@ -172,6 +199,7 @@ export type Database = {
           email: string
           full_name: string | null
           id: string
+          mfa_reminder_snoozed_until: string | null
           updated_at: string
         }
         Insert: {
@@ -179,6 +207,7 @@ export type Database = {
           email: string
           full_name?: string | null
           id: string
+          mfa_reminder_snoozed_until?: string | null
           updated_at?: string
         }
         Update: {
@@ -186,7 +215,32 @@ export type Database = {
           email?: string
           full_name?: string | null
           id?: string
+          mfa_reminder_snoozed_until?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      user_security_events: {
+        Row: {
+          created_at: string
+          event: string
+          id: string
+          metadata: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event: string
+          id?: string
+          metadata?: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          id?: string
+          metadata?: Json
+          user_id?: string
         }
         Relationships: []
       }
@@ -195,15 +249,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      clear_mfa_recovery_codes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       create_organization: {
         Args: { p_name: string; p_slug: string }
         Returns: {
           created_at: string
           id: string
+          mfa_required_roles: Database["public"]["Enums"]["membership_role"][]
           name: string
           slug: string
           updated_at: string
         }
+      }
+      generate_mfa_recovery_codes: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      get_mfa_recovery_code_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: { remaining: number; total: number }[]
       }
       has_org_role: {
         Args: {
@@ -212,7 +279,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      has_org_role_with_mfa: {
+        Args: {
+          p_org_id: string
+          p_roles: Database["public"]["Enums"]["membership_role"][]
+        }
+        Returns: boolean
+      }
       is_org_member: { Args: { p_org_id: string }; Returns: boolean }
+      log_mfa_event: {
+        Args: { p_event: string; p_metadata?: Json }
+        Returns: undefined
+      }
+      redeem_mfa_recovery_code: { Args: { p_code: string }; Returns: boolean }
+      session_aal: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       division_key:

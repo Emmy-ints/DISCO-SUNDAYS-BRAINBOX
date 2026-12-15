@@ -32,9 +32,16 @@ Done:
   dashboard, plus a wrong-password-rejected and a signed-out-redirect case
   (`tests/e2e/`, not wired into CI — see `docs/TESTING.md` for why).
 
+- MFA: optional, per-org/per-role-configurable TOTP (enroll, verify,
+  sign-in challenge, dismissible reminder, recovery codes with a
+  force-unenroll recovery path) — see `docs/MFA.md`. RLS/DB layer verified
+  live; **live browser testing blocked** on decision #20 in
+  `docs/DECISIONS_NEEDED.md` (a working Supabase service-role key for this
+  environment) — see `docs/TESTING.md`.
+
 Not done yet, deliberately — each needs a decision, not an engineering guess:
-- MFA, session-length/inactivity policy, employee offboarding flow
-  (Section 14 of the build guide) — no business policy decided yet.
+- Session-length/inactivity policy, employee offboarding flow (Section 14
+  of the build guide) — no business policy decided yet.
 - Branded design tokens (currently a neutral placeholder palette) — open
   decision #18 in `docs/DECISIONS_NEEDED.md`; doesn't block any
   functionality, so left for whenever branding is actually decided.
@@ -42,8 +49,13 @@ Not done yet, deliberately — each needs a decision, not an engineering guess:
 ## Phase 2 — shared work foundation (not started)
 
 CRM contacts, projects, tasks, comments/activity, in-app notifications,
-basic dashboard metrics. Blocked on nothing business-policy-specific; can
-start once Phase 1's gaps above are closed or explicitly deferred.
+basic dashboard metrics. Blocked on nothing business-policy-specific.
+**Held, not started**, per explicit instruction not to begin Phase 2 until
+MFA is built, tested, and documented — MFA is built and documented, and
+its RLS/DB layer is tested, but live browser testing is blocked on
+decision #20 (a working service-role key) in `docs/DECISIONS_NEEDED.md`.
+Starts the moment that's resolved and `tests/e2e/mfa.spec.ts` has actually
+run and passed.
 
 ## Phase 3 — studio operating workflows (blocked)
 
