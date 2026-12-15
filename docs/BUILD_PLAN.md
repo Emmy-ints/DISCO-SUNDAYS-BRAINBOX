@@ -34,10 +34,11 @@ Done:
 
 - MFA: optional, per-org/per-role-configurable TOTP (enroll, verify,
   sign-in challenge, dismissible reminder, recovery codes with a
-  force-unenroll recovery path) — see `docs/MFA.md`. RLS/DB layer verified
-  live; **live browser testing blocked** on decision #20 in
-  `docs/DECISIONS_NEEDED.md` (a working Supabase service-role key for this
-  environment) — see `docs/TESTING.md`.
+  force-unenroll recovery path) — see `docs/MFA.md`. **Fully
+  tested**: RLS/DB layer live, and the full browser flow (enroll, wrong-
+  and right-code verify, sign-in challenge, recovery-code redemption and
+  reuse-rejection) run live end-to-end and passing — see
+  `docs/TESTING.md`.
 
 Not done yet, deliberately — each needs a decision, not an engineering guess:
 - Session-length/inactivity policy, employee offboarding flow (Section 14
@@ -46,16 +47,18 @@ Not done yet, deliberately — each needs a decision, not an engineering guess:
   decision #18 in `docs/DECISIONS_NEEDED.md`; doesn't block any
   functionality, so left for whenever branding is actually decided.
 
-## Phase 2 — shared work foundation (not started)
+## Phase 2 — shared work foundation (in progress)
 
 CRM contacts, projects, tasks, comments/activity, in-app notifications,
 basic dashboard metrics. Blocked on nothing business-policy-specific.
-**Held, not started**, per explicit instruction not to begin Phase 2 until
-MFA is built, tested, and documented — MFA is built and documented, and
-its RLS/DB layer is tested, but live browser testing is blocked on
-decision #20 (a working service-role key) in `docs/DECISIONS_NEEDED.md`.
-Starts the moment that's resolved and `tests/e2e/mfa.spec.ts` has actually
-run and passed.
+Started as soon as MFA was fully built, tested (RLS live and the full
+browser flow, both passing) and documented — see `docs/MFA.md` and
+`docs/TESTING.md`.
+
+Slice 1 (CRM contacts) in progress: schema + RLS, then the UI, then tests
+— each slice follows the same rule as Phase 1: no RLS policy ships
+without being exercised as more than one role, live, per
+`docs/TESTING.md`.
 
 ## Phase 3 — studio operating workflows (blocked)
 

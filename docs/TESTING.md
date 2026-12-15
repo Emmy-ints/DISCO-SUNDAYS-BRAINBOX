@@ -63,6 +63,49 @@ Both were found by actually attempting the operations above, not by
 reading the policy SQL and assuming it was correct — read-only review would
 have missed both.
 
+### What this caught during Phase 2 slice 1 (CRM contacts)
+
+- The new `audit_contact_change()` trigger was first written without
+  `SECURITY DEFINER` — the exact same bug class already fixed for
+  memberships (`20261215100100_fix_audit_membership_trigger_security_definer.sql`).
+  `audit_log` has no insert policy for anyone by design, so a real
+  contacts insert/update/delete failed outright with an RLS violation
+  until `SECURITY DEFINER` was added.
+- `contact_methods_delete` was first written with the same broad role set
+  as `contact_methods_select`/`insert`/`update`, contradicting its own
+  comment ("follow the exact same role split as their parent contact") —
+  `contacts_delete` is intentionally `owner`/`org_admin`-only, a more
+  cautious default than the read/write roles, and `contact_methods_delete`
+  had been left out of that restriction. Fixed before shipping by
+  narrowing it to match.
+- **A test-fixture trap worth calling out explicitly**: throwaway
+  `memberships` rows inserted directly for a verification pass must set
+  `status = 'active'`. The default is `'invited'`, and `has_org_role()`
+  requires `status = 'active'` — a row with the default status makes
+  *every* role check return `false` for that user, which can look like
+  "the policy denies everyone" (a false negative on the positive case) or
+  go unnoticed if the test only checks a negative case. Always query the
+  helper function directly (`select public.has_org_role(...)`) against a
+  freshly-inserted fixture to confirm the setup itself is valid before
+  trusting a denial result.
+- **Also worth calling out**: `set role authenticated` / `reset role`
+  state is not reliably scoped across multiple statements sent in one
+  `execute_sql` call if the underlying connection is pooled — a role
+  switch made mid-call was observed to not visibly take effect by the
+  time a later statement in the *same* call read the result. When a
+  result looks wrong after a role switch, re-run the role-switch-and-act
+  sequence as its own single, minimal `execute_sql` call (set_config +
+  set role + the one action, nothing else) and verify the outcome with a
+  separate, neutral call, rather than chaining several role transitions
+  together and trusting every intermediate result in between.
+- A cross-tenant "outsider" test user ended up with a real `staff`
+  membership in the target org, left over from a different, earlier test
+  that had reused the same UUID — producing a false-positive "isolation
+  failure". Always confirm a fresh test user's membership set is actually
+  empty in the org under test before using them as the "has no
+  relationship to this org" case, don't just assume a freshly-minted UUID
+  has no history within the same verification session.
+
 ## Browser end-to-end tests (Playwright)
 
 `tests/e2e/` drives the real pages in a real browser against the live

@@ -26,6 +26,19 @@ in `supabase/migrations/` and re-verified per `docs/TESTING.md`.
 - `audit_log` is append-only: no role, including `owner`, can update or
   delete an entry through the API. Only `owner`/`org_admin` can read it.
 
+## CRM contacts (Phase 2 slice 1)
+
+Since `supabase/migrations/20261216090000_crm_contacts.sql`:
+
+| Role | Contacts / contact methods |
+| --- | --- |
+| `owner`, `org_admin` | Read, create, edit, **delete** |
+| `division_manager`, `staff`, `finance` | Read, create, edit — **cannot delete** |
+| `client` | No access — CRM data is treated as internal until a client-portal sharing model exists (see "Open for later phases" below) |
+
+This split is a default, not confirmed business policy — see decision #21
+in `docs/DECISIONS_NEEDED.md`.
+
 ## Enforcement
 
 Every rule above is a Postgres **Row Level Security** policy on the
