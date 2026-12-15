@@ -106,6 +106,23 @@ have missed both.
   relationship to this org" case, don't just assume a freshly-minted UUID
   has no history within the same verification session.
 
+### What this caught during Phase 2 slice 2 (projects/tasks)
+
+No new bugs this time — the RLS and trigger patterns were copied directly
+from the already-fixed CRM contacts versions (`SECURITY DEFINER` on both
+audit triggers from the start, `tasks_delete` matching `projects_delete`'s
+cautious owner/org_admin-only default rather than the broader
+select/insert/update roles, and `status = 'active'` set explicitly on
+every throwaway membership fixture). Full matrix verified live: staff
+insert (project, then a task under it with `organization_id` correctly
+trigger-derived); `client`, cross-tenant `outsider`, and `anon` all
+denied select/insert; staff update succeeds; staff delete denied on both
+tables; owner delete succeeds and cascades project → task; `audit_log`
+records insert/update/delete for both. This is the first slice where
+getting the known gotchas right up front meant the live verification
+pass found nothing to fix — a sign the discipline above is actually
+paying off, not a reason to skip it next time.
+
 ## Browser end-to-end tests (Playwright)
 
 `tests/e2e/` drives the real pages in a real browser against the live

@@ -39,6 +39,22 @@ Since `supabase/migrations/20261216090000_crm_contacts.sql`:
 This split is a default, not confirmed business policy — see decision #21
 in `docs/DECISIONS_NEEDED.md`.
 
+## Projects / tasks (Phase 2 slice 2)
+
+Since `supabase/migrations/20261217090000_projects_tasks.sql`, the exact
+same split as CRM contacts above:
+
+| Role | Projects / tasks |
+| --- | --- |
+| `owner`, `org_admin` | Read, create, edit, **delete** |
+| `division_manager`, `staff`, `finance` | Read, create, edit — **cannot delete** |
+| `client` | No access |
+
+A task always belongs to a project; visibility is org-wide (no
+per-project membership/collaborator list yet — same model as contacts).
+A default, not confirmed business policy — see decision #22 in
+`docs/DECISIONS_NEEDED.md`.
+
 ## Enforcement
 
 Every rule above is a Postgres **Row Level Security** policy on the
