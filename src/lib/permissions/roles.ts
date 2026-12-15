@@ -24,19 +24,27 @@ export function canManageOrg(role: MembershipRole | undefined): boolean {
 }
 
 /**
- * Mirrors the RLS policies in supabase/migrations/20261216090000_crm_contacts.sql
- * — these are UI conveniences only (hide buttons the caller couldn't use
- * anyway); RLS is what actually enforces this, not these checks. See
- * docs/DECISIONS_NEEDED.md #21.
+ * Shared by every "internal work data" table so far (CRM contacts,
+ * projects/tasks) — every role except `client` can read/write, only
+ * `owner`/`org_admin` can delete. Kept as separate named exports per
+ * feature (not one shared constant used directly) so that if the
+ * business later decides these should diverge, each table's RLS policy
+ * and its matching UI check can be updated independently without
+ * affecting the other. These are UI conveniences only (hide buttons the
+ * caller couldn't use anyway); RLS is what actually enforces this.
  */
-export const CONTACTS_READ_WRITE_ROLES: MembershipRole[] = [
+const INTERNAL_READ_WRITE_ROLES: MembershipRole[] = [
   "owner",
   "org_admin",
   "division_manager",
   "staff",
   "finance",
 ];
-export const CONTACTS_DELETE_ROLES: MembershipRole[] = ["owner", "org_admin"];
+const INTERNAL_DELETE_ROLES: MembershipRole[] = ["owner", "org_admin"];
+
+/** Mirrors supabase/migrations/20261216090000_crm_contacts.sql — see docs/DECISIONS_NEEDED.md #21. */
+export const CONTACTS_READ_WRITE_ROLES = INTERNAL_READ_WRITE_ROLES;
+export const CONTACTS_DELETE_ROLES = INTERNAL_DELETE_ROLES;
 
 export function canReadWriteContacts(role: MembershipRole | undefined): boolean {
   return !!role && CONTACTS_READ_WRITE_ROLES.includes(role);
@@ -44,4 +52,16 @@ export function canReadWriteContacts(role: MembershipRole | undefined): boolean 
 
 export function canDeleteContacts(role: MembershipRole | undefined): boolean {
   return !!role && CONTACTS_DELETE_ROLES.includes(role);
+}
+
+/** Mirrors supabase/migrations/20261217090000_projects_tasks.sql — see docs/DECISIONS_NEEDED.md #22. */
+export const PROJECTS_READ_WRITE_ROLES = INTERNAL_READ_WRITE_ROLES;
+export const PROJECTS_DELETE_ROLES = INTERNAL_DELETE_ROLES;
+
+export function canReadWriteProjects(role: MembershipRole | undefined): boolean {
+  return !!role && PROJECTS_READ_WRITE_ROLES.includes(role);
+}
+
+export function canDeleteProjects(role: MembershipRole | undefined): boolean {
+  return !!role && PROJECTS_DELETE_ROLES.includes(role);
 }

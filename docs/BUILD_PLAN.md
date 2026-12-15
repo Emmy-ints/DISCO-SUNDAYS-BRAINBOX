@@ -58,7 +58,13 @@ browser flow, both passing) and documented — see `docs/MFA.md` and
 Slice 1 (CRM contacts) **done**: schema + RLS (RLS-verified live across
 roles), the list/create/view/edit UI, and a browser E2E test
 (`tests/e2e/contacts.spec.ts`) — see `docs/TESTING.md` and
-`docs/FEATURE_REGISTER.md`. Next slice: projects/tasks.
+`docs/FEATURE_REGISTER.md`.
+
+Slice 2 (projects/tasks) **done**: schema + RLS (RLS-verified live,
+cascade-delete and audit coverage confirmed, no new bugs — the CRM
+contacts lessons applied up front), the list/create/view/edit UI for
+both, and a browser E2E test (`tests/e2e/projects.spec.ts`). Next slice:
+comments/activity feed, in-app notifications, calendar.
 
 ## Phase 3 — studio operating workflows (blocked)
 
