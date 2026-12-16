@@ -65,6 +65,28 @@ If `SQUARE_WEBHOOK_SIGNATURE_KEY` or `SQUARE_WEBHOOK_NOTIFICATION_URL`
 is missing, the receiver returns `503` and refuses to process anything
 — fail closed, never a silent bypass of signature verification.
 
+### Current Vercel wiring status (2026-12-16)
+
+`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` are wired —
+`production` points at `disco-os-production`, `preview`/`development`
+at the dev project. None of the three vars above are set yet in Vercel
+for any target, and none of them can be set from this session:
+
+- `SUPABASE_SERVICE_ROLE_KEY` is also unset for every target — this is
+  needed by `src/lib/supabase/admin.ts`, which the webhook route (and
+  MFA recovery) both depend on. Until the owner adds it directly in
+  Vercel's dashboard, the webhook route will throw as soon as it tries
+  to write, in every deployed environment, not just production.
+- `DISCO_SQUARE_ORGANIZATION_ID` can't be set correctly yet regardless
+  of secrecy: neither Supabase project has a real organization in it to
+  point at (production has zero rows in `organizations`; the dev
+  project only has throwaway test orgs from earlier E2E runs). The
+  owner needs to sign up and create the real organization first.
+- `SQUARE_WEBHOOK_SIGNATURE_KEY`/`SQUARE_WEBHOOK_NOTIFICATION_URL` need
+  a real webhook subscription configured in Square's Developer
+  Dashboard, which itself needs a public production URL — there is no
+  live production deployment of this Vercel project yet.
+
 ## Idempotency
 
 Square guarantees at-least-once delivery — the same event can be

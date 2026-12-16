@@ -164,12 +164,23 @@ infrastructure only**:
   they reached the route — fixed by adding the route to `PUBLIC_PATHS`
   in `src/lib/supabase/middleware.ts`. See `docs/TESTING.md` and the new
   `docs/SQUARE_INTEGRATION.md` for the full design and known gaps.
-- **Still not built**: the Vercel-side environment wiring (app pointed
-  at the production project, a Square outbound credential for the
-  deployed app, and the webhook signing key/notification
-  URL/`DISCO_SQUARE_ORGANIZATION_ID` set as real Vercel env vars) and
-  configuring the actual webhook subscription in Square's Developer
-  Dashboard — both need the owner's direct action.
+- **Vercel env wiring, partially done (task #33, 2026-12-16)**: in the
+  `disco-sundays-brainbox` Vercel project, `NEXT_PUBLIC_SUPABASE_URL`
+  and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are now split by target —
+  `production` points at `disco-os-production`, `preview`/`development`
+  stay on the dev project. Both are non-secret (URL + publishable key),
+  so this was done directly. **Still not built**, and can't be done
+  from here: `SUPABASE_SERVICE_ROLE_KEY` is unset in Vercel for every
+  target — a secret the owner must add directly, which blocks the
+  webhook receiver (and MFA recovery) from working in any deployed
+  environment until it's set; a Square outbound credential for the
+  deployed app; the webhook signing key/notification URL as real Vercel
+  env vars; configuring the actual webhook subscription in Square's
+  Developer Dashboard. `DISCO_SQUARE_ORGANIZATION_ID` is also blocked on
+  something more basic — neither Supabase project has a real
+  organization in it yet to point at (production has zero rows in
+  `organizations`; dev only has throwaway test orgs) — the owner needs
+  to actually sign up and create the real org first.
 
 **Still blocked** on: Crash Test booking rules, mix/master revision
 limits/QC/approval authority, and the exact bookings/payments data
