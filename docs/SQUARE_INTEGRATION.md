@@ -69,19 +69,24 @@ is missing, the receiver returns `503` and refuses to process anything
 
 `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` are wired —
 `production` points at `disco-os-production`, `preview`/`development`
-at the dev project. None of the three vars above are set yet in Vercel
-for any target, and none of them can be set from this session:
+at the dev project. `SUPABASE_SERVICE_ROLE_KEY` has been added by the
+owner for `production` and the project redeployed — `src/lib/supabase/admin.ts`
+can now authenticate in production, so the webhook route and MFA
+recovery are both actually functional there. None of the three
+Square-specific vars below are set yet in Vercel for any target, and
+none of them can be set from this session:
 
-- `SUPABASE_SERVICE_ROLE_KEY` is also unset for every target — this is
-  needed by `src/lib/supabase/admin.ts`, which the webhook route (and
-  MFA recovery) both depend on. Until the owner adds it directly in
-  Vercel's dashboard, the webhook route will throw as soon as it tries
-  to write, in every deployed environment, not just production.
+- `SUPABASE_SERVICE_ROLE_KEY` is still unset for `preview`/`development`
+  specifically — those targets point at the *dev* Supabase project, a
+  different project with its own, different service-role key (the
+  production key that's now set won't authenticate against it). Until
+  the dev project's key is added for those targets, the webhook route
+  will throw there (production is unaffected).
 - `DISCO_SQUARE_ORGANIZATION_ID` can't be set correctly yet regardless
-  of secrecy: neither Supabase project has a real organization in it to
-  point at (production has zero rows in `organizations`; the dev
-  project only has throwaway test orgs from earlier E2E runs). The
-  owner needs to sign up and create the real organization first.
+  of secrecy: the production project still has zero rows in
+  `organizations` (the dev project only has throwaway test orgs from
+  earlier E2E runs). The owner needs to sign up and create the real
+  organization first.
 - `SQUARE_WEBHOOK_SIGNATURE_KEY`/`SQUARE_WEBHOOK_NOTIFICATION_URL` need
   a real webhook subscription configured in Square's Developer
   Dashboard, which itself needs a public production URL — there is no

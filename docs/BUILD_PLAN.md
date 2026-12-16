@@ -164,25 +164,29 @@ infrastructure only**:
   they reached the route — fixed by adding the route to `PUBLIC_PATHS`
   in `src/lib/supabase/middleware.ts`. See `docs/TESTING.md` and the new
   `docs/SQUARE_INTEGRATION.md` for the full design and known gaps.
-- **Vercel env wiring, partially done (task #33, 2026-12-16)**: in the
+- **Vercel env wiring, mostly done (task #33, 2026-12-16)**: in the
   `disco-sundays-brainbox` Vercel project, `NEXT_PUBLIC_SUPABASE_URL`
   and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are now split by target —
   `production` points at `disco-os-production`, `preview`/`development`
   stay on the dev project. Both are non-secret (URL + publishable key),
-  so this was done directly. **Still not built**, and can't be done
-  from here: `SUPABASE_SERVICE_ROLE_KEY` is unset in Vercel for every
-  target — a secret the owner must add directly, which blocks the
-  webhook receiver (and MFA recovery) from working in any deployed
-  environment until it's set; a Square outbound credential for the
-  deployed app; the webhook signing key/notification URL as real Vercel
-  env vars; configuring the actual webhook subscription in Square's
-  Developer Dashboard. `DISCO_SQUARE_ORGANIZATION_ID` is also blocked on
-  something more basic — neither Supabase project has a real
-  organization in it yet to point at (production has zero rows in
-  `organizations`; dev only has throwaway test orgs) — the owner needs
-  to actually sign up and create the real org first.
+  so this was done directly. The owner has since added
+  `SUPABASE_SERVICE_ROLE_KEY` for `production` and redeployed — the
+  webhook receiver and MFA recovery can now actually perform their
+  service-role writes in production. **Still not built**, and can't be
+  done from here: `SUPABASE_SERVICE_ROLE_KEY` for `preview`/`development`
+  — those targets point at the *dev* Supabase project, which needs its
+  own, different service-role key (production's key won't work there);
+  a Square outbound credential for the deployed app; the webhook
+  signing key/notification URL as real Vercel env vars; configuring the
+  actual webhook subscription in Square's Developer Dashboard.
+  `DISCO_SQUARE_ORGANIZATION_ID` is also blocked on something more
+  basic — the production project still has zero rows in `organizations`
+  (dev only has throwaway test orgs) — the owner needs to actually sign
+  up and create the real org first.
 
-**Still blocked** on: Crash Test booking rules, mix/master revision
+**Still blocked** on: Crash Test booking enforcement (the business rule
+itself — one per artist, ever — is now confirmed; only how to enforce
+it against Square's booking API is open), mix/master revision
 limits/QC/approval authority, and the exact bookings/payments data
 model for the Square sync — none of these should be guessed.
 
