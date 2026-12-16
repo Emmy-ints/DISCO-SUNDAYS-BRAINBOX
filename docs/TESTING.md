@@ -123,6 +123,50 @@ getting the known gotchas right up front meant the live verification
 pass found nothing to fix — a sign the discipline above is actually
 paying off, not a reason to skip it next time.
 
+### What this caught during Phase 2 slice 3, part 1 (comments)
+
+RLS/trigger correctness itself had no new bugs (the same patterns from
+contacts/projects applied cleanly: `security definer` audit trigger from
+the start, `set_comment_org()`'s `before insert` trigger picking whichever
+of `contact_id`/`project_id`/`task_id` is set), but the live verification
+pass did catch two real things:
+
+- **A genuine performance issue in the new policies themselves**, caught
+  by `get_advisors` (not by the RLS test matrix, which only checks
+  correctness, not plan efficiency): `comments_insert`/`comments_update`/
+  `comments_delete` compared `author_id` directly to `auth.uid()` instead
+  of `author_id = (select auth.uid())`. The unwrapped form gets
+  re-evaluated once per row scanned, not once per query — the same
+  `auth_rls_initplan` lint that's long-accepted debt on `memberships`/
+  `profiles`/`user_security_events` from Phase 1, but here it was new
+  code in this same migration, so it was fixed before shipping rather
+  than carried forward. Confirmed fixed by re-running `get_advisors`
+  (performance) afterward: the three `comments_*` findings were gone,
+  only the pre-existing Phase 1 ones remained.
+- **A denial that works but has a confusing error message**: a `client`
+  (a role with no `projects_select` access) trying to insert a comment
+  gets `comment references a non-existent parent entity` from
+  `set_comment_org()`, not a clean `42501` RLS violation — because the
+  trigger's own `select ... from public.projects` is itself subject to
+  RLS and returns no row for a role that can't see the project, so
+  `organization_id` never gets set and the trigger's own null-check
+  fires first. The denial is correct (confirmed: zero rows inserted), and
+  this matches the pre-existing, already-shipped behavior of
+  `set_task_org()`/`set_contact_method_org()` for the same reason — not a
+  new issue, just documented here since it was re-confirmed.
+
+Full matrix verified live: staff insert/select on a project's comment;
+`client` and cross-tenant `outsider` both denied select and insert (zero
+rows each); a staff member impersonating another `author_id` on insert
+denied with a clean `42501`; the `comments_exactly_one_entity` check
+constraint rejected a row with two parent FKs set; owner's attempt to
+edit staff's comment was a silent no-op (author-only edit); staff editing
+their own comment succeeded; owner deleting staff's comment succeeded
+(moderation override); deleting the parent project cascade-deleted its
+comments; `audit_log` recorded `comment.insert`/`comment.update`/
+`comment.delete`. All fixtures cleaned up and confirmed zero-residue
+afterward, both before and after the performance fix.
+
 ## Browser end-to-end tests (Playwright)
 
 `tests/e2e/` drives the real pages in a real browser against the live

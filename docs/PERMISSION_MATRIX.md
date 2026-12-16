@@ -55,6 +55,21 @@ per-project membership/collaborator list yet — same model as contacts).
 A default, not confirmed business policy — see decision #22 in
 `docs/DECISIONS_NEEDED.md`.
 
+## Comments (Phase 2 slice 3, part 1)
+
+Since `supabase/migrations/20261218090000_comments.sql`. One shared table
+for comments on contacts, projects and tasks; read/create role split
+matches the commented-on entity (same split as above), but edit/delete
+have their own, stricter rule:
+
+| Role | Read / create a comment | Edit a comment | Delete a comment |
+| --- | --- | --- | --- |
+| `owner`, `org_admin`, `division_manager`, `staff`, `finance` | Yes | Only their own | Their own, **or** `owner`/`org_admin` can delete anyone's (moderation) |
+| `client` | No access | — | — |
+
+A default, not confirmed business policy — see decision #23 in
+`docs/DECISIONS_NEEDED.md`.
+
 ## Enforcement
 
 Every rule above is a Postgres **Row Level Security** policy on the
