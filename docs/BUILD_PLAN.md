@@ -109,13 +109,40 @@ development eligibility, radio/Airtime Pro access, financial system of
 record, and the rest) — there is no more default-and-build-anyway work
 left to do without guessing confirmed business policy.
 
-## Phase 3 — studio operating workflows (blocked)
+## Phase 3 — studio operating workflows (blocked, partial progress)
 
 Crash Test consultations, studio bookings, Unlimited Membership
 entitlements, stems, mix/master/revisions/QC/delivery, Square integration.
-**Blocked** on the studio/membership decisions in `docs/DECISIONS_NEEDED.md`
-— eligibility rules, pricing, entitlement limits, cancellation policy,
-Square location/service mapping.
+
+Progress (2026-12-16) — **no schema/code built yet, decisions and
+infrastructure only**:
+- Decisions #3 (Unlimited Membership) and #13 (Square scope) now
+  **resolved** per `docs/DECISIONS_NEEDED.md`, using real business data
+  confirmed from `marylandrecordingstudio.com` (Disco Sundays LLC's own
+  studio division site) and a live, verified Square API connection
+  (merchant `MLY8PKVN9PH8E`, 2 locations). Decision #4 (Crash Test) has
+  its price confirmed ($75/1hr) but booking rules are still open.
+  Decisions #6 (Stems) and #8 (Artist releases) are confirmed real but
+  **explicitly deferred by the owner** — do not build toward these yet.
+- A separate **production Supabase project** (`disco-os-production`,
+  `gvpbotxdhpoprenguvqr`, us-east-1) now exists with the full Phase
+  1–2 schema replicated and RLS-verified-clean (decision #15,
+  resolved) — this is the project real Square customer/booking/
+  payment data will sync into, kept separate from the dev/test
+  project's throwaway RLS fixtures.
+- A new, larger scope item surfaced and was partly scoped with the
+  owner: integrating Square (first), then Shopify and social media,
+  into the CRM via webhooks — tracked as decision #26. Square stays
+  the system of record for bookings/payments; DISCO OS models them
+  internally for CRM tracking. **Still not built**: the bookings/
+  payments schema, the webhook receiver + signature verification, and
+  the Vercel-side environment wiring (app pointed at the production
+  project, Square outbound credential, webhook signing secret) that
+  needs the owner's direct action in the Vercel dashboard.
+
+**Still blocked** on: Crash Test booking rules, mix/master revision
+limits/QC/approval authority, and the exact bookings/payments data
+model for the Square sync — none of these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 
