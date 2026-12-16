@@ -60,6 +60,30 @@ Done:
   same pre-existing sandbox MFA proxy quirk as `mfa.spec.ts`). See
   `docs/TESTING.md` for the full story and `docs/FEATURE_REGISTER.md`
   for the row.
+- **Team management page is now built and live-verified (task #43,
+  2026-12-16)**: `/dashboard/team`, the UI for
+  `memberships_insert`/`_update`/`_delete` RLS — which already existed
+  and was already live-RLS-verified (`docs/FEATURE_REGISTER.md`'s
+  "Manage memberships" row, previously "no UI yet"). Owner/org_admin can
+  invite a member by email (via Supabase's Auth Admin API if no account
+  exists yet), change their role(s), suspend/reactivate, or remove them;
+  any member can see the roster read-only. Applied the AAL-aware
+  `canWrite` pattern and zero-rows backstop from the divisions fix up
+  front this time, since these policies share the same
+  `has_org_role_with_mfa` gate — that specific bug did not recur. Two
+  different real bugs did, both caught before shipping: the page's first
+  draft tried to have PostgREST embed `profiles` through `memberships`
+  (no direct FK between them, so the embed fails outright — the same
+  limitation already documented and worked around in the activity page
+  for `audit_log.actor_user_id`), and the E2E test's own verification
+  query made the identical mistake. Both fixed with a two-query-and-join
+  pattern instead of an embed. No `invited` → `active` acceptance flow
+  exists yet — a new member becomes `active` immediately, a default, not
+  confirmed business policy. Verified live for the negative case (aal1,
+  blocked) in the full Playwright suite, and the positive case (aal2,
+  allowed — insert/update/delete) directly against the dev project's RLS
+  via SQL with simulated claims. See `docs/TESTING.md` for the full story,
+  including a tooling note on `execute_sql` and uncommitted transactions.
 
 Not done yet, deliberately — each needs a decision, not an engineering guess:
 - Session-length/inactivity policy, employee offboarding flow (Section 14

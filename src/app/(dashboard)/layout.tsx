@@ -58,6 +58,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard/members" className="hover:underline">
             Members
           </Link>
+          <Link href="/dashboard/team" className="hover:underline">
+            Team
+          </Link>
           <Link href="/dashboard/webhook-events" className="hover:underline">
             Webhook events
           </Link>

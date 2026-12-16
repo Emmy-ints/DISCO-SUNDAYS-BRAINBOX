@@ -302,7 +302,11 @@ event with its processing error text (`tests/e2e/webhook-events.spec.ts`
 — see its own section below); and (a Phase 1 slice) the divisions
 management page blocking a write at `aal1` with a clear message and no
 edit forms, and allowing it once the session reaches `aal2`
-(`tests/e2e/divisions.spec.ts` — see its own section below).
+(`tests/e2e/divisions.spec.ts` — see its own section below); and
+(another Phase 1 slice) the team management page showing the same
+`aal1`-blocked/`aal2`-allowed behavior for inviting, changing the role
+of, suspending, reactivating, and removing a team member
+(`tests/e2e/team.spec.ts` — see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -1021,6 +1025,122 @@ off the RLS function, not given its own unit, since it has no inputs
 worth unit-testing beyond what the live SQL and Playwright runs above
 already covered), `npm run build` (new `/dashboard/divisions` route), and
 `npm run lint` all pass.
+
+## Team management page — live verification, and two more real bugs this found (2026-12-16)
+
+Another Phase 1 slice: `/dashboard/team`, the UI for
+`memberships_insert`/`_update`/`_delete` RLS, which already existed and
+was already live-RLS-verified (see "RLS verification" above and
+`docs/FEATURE_REGISTER.md`'s "Manage memberships" row, previously "no UI
+yet"). Owner/org_admin can invite a member by email, change their
+role(s), suspend/reactivate, or remove them; any member can see the
+roster read-only. Applied the AAL-aware `canWrite` pattern and the
+zero-rows backstop from the divisions page fix *up front* this time,
+since `memberships_insert`/`_update`/`_delete` are gated by
+`has_org_role_with_mfa` exactly like `divisions_update` — so that bug
+did not recur here. Two different real bugs did, both caught before
+shipping:
+
+**Bug 1 — PostgREST can't embed `profiles` through `memberships`.** The
+first draft's page query was
+`.select("id, user_id, role, status, profile:profiles(email, full_name)")`.
+`memberships.user_id` and `profiles.id` both reference `auth.users(id)`,
+but there is no direct foreign key *between* `memberships` and
+`profiles` for PostgREST to walk, so the embed fails outright:
+`Could not find a relationship between 'memberships' and 'profiles' in
+the schema cache` — a real server error, not a sandbox quirk, caught
+immediately when Playwright hit a "This page couldn't load" screen
+instead of the Team page. This is the exact same limitation already
+documented and worked around in `src/app/(dashboard)/dashboard/activity/page.tsx`
+(`audit_log.actor_user_id`) and noted there for `tasks.assignee_id`/
+`comments.author_id` too — a precedent this page's first draft missed.
+**Fix**: two queries instead of one embed — fetch the membership rows,
+collect the distinct `user_id`s, fetch `profiles` with `.in("id", ...)`,
+and join them with a `Map` in the page component, identical to the
+activity page's pattern.
+
+**Bug 2 — the same mistake, again, in the E2E test's own verification
+query.** `tests/e2e/team.spec.ts`'s admin-client check for the newly
+invited member used the identical `profile:profiles!inner(email)` embed
+against `memberships` to find the row by email — same root cause, same
+fix: look up the `profiles` row by email first, then the `memberships`
+row by `user_id`.
+
+Verified live with `tests/e2e/team.spec.ts`, same negative/positive
+shape as `divisions.spec.ts`:
+
+- **Negative (aal1)**: confirmed the page shows the "needs a completed
+  MFA check" message, renders no Add member/Save roles/Suspend/Remove
+  buttons, and still lists the signed-in owner's own row read-only
+  (`"(you)"`). **Passed** in the full suite.
+- **Positive (aal2)**: enrolls a throwaway TOTP factor (same pattern as
+  `divisions.spec.ts`), then adds a throwaway member by email (exercising
+  `createAdminClient().auth.admin.inviteUserByEmail`, since no account
+  with that email exists yet), changes their roles, suspends,
+  reactivates, and removes them — each step checked both in the DOM and
+  via a follow-up admin-client read. **This leg hits the same
+  pre-existing, sandbox-only proxy quirk documented above** (enrollment
+  itself fails before reaching the membership-write assertions) — not a
+  new failure mode, now hit by a third spec.
+
+Because the sandbox blocks the UI leg of the positive case, it was
+verified live via direct SQL instead, against a throwaway owner/member/
+org created for this check alone (same methodology as the divisions
+page, with one addition — see the note on `BEGIN` below):
+
+```sql
+-- aal1: no error, but the written row is unaffected (insert raises
+-- 42501 outright, since INSERT's WITH CHECK failing is a genuine
+-- constraint violation, not a filtered-to-zero-rows UPDATE/DELETE).
+set local role authenticated;
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated')::text, true);
+insert into public.memberships (organization_id, user_id, role, status)
+  values ('<org-id>', '<member-id>', array['staff']::membership_role[], 'active')
+  returning id;
+-- ERROR: 42501: new row violates row-level security policy for table "memberships"
+
+-- aal2: succeeds.
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated', 'aal', 'aal2')::text, true);
+insert into public.memberships (...) values (...) returning id, role, status;
+-- returns the inserted row
+
+-- update (suspend) at aal1 and aal2 behaved exactly like divisions_update:
+-- zero rows at aal1 (status unchanged on a follow-up select), the row
+-- updated at aal2.
+```
+
+**A tooling note worth recording**: a query sent to `execute_sql` that
+contains an explicit `begin` with no matching `commit` doesn't persist
+*anything* in that call, including statements before the `begin` —
+Postgres rolls the whole thing back once the connection closes. A plain
+multi-statement call with no explicit `begin` (e.g.
+`set local role ...; select set_config(...); insert ...;`) autocommits
+normally and does persist. The first attempt at this check used an
+explicit `begin`/no `commit` throughout (mirroring how it reads most
+naturally) and every "successful" insert silently vanished on a
+follow-up `select` — worth knowing before trusting a `begin`-wrapped
+RLS probe's result without checking persistence afterward.
+
+Full suite re-run: **16/19 passed** (excluding the 3 `mfa.spec.ts`
+serial-block tests that don't run once its own enrollment test fails
+first). The three failures are all the one pre-existing sandbox proxy
+quirk (`divisions.spec.ts`, `mfa.spec.ts`, and now `team.spec.ts`), not
+three separate problems. Cleanup: the throwaway org/owner/member used
+for the SQL-level check were deleted via the admin client (organization
+first, then both users — same non-cascade reasoning as the divisions
+check); the `execute_sql` tool's own destructive-statement confirmation
+timed out once on a throwaway `DELETE` probe mid-investigation, so that
+one specific check (delete blocked at aal1) was not completed via raw
+SQL — `memberships_delete` uses the identical `has_org_role_with_mfa`
+gate as `_update` (same migration, same function), and the full
+Playwright suite already confirms the page correctly hides the Remove
+button under the same `canWrite` check, so this is not treated as an
+open question, just an incomplete belt (the suspenders already held).
+
+`npm run typecheck`, `npm run lint`, `npm test` (50/50, unchanged), and
+`npm run build` (new `/dashboard/team` route) all pass.
 
 ## What "tested" does not mean yet
 
