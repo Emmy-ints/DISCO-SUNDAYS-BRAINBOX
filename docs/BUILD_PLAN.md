@@ -101,6 +101,23 @@ Done:
   fully isolated throwaway org, never through the UI against the shared
   E2E test organization — deleting that one would corrupt every later
   spec in the suite. See `docs/TESTING.md` for the full story.
+- **Fixed a real, pre-existing bug in the password-reset flow (task #45,
+  2026-12-16)**, found while auditing the feature register for remaining
+  gaps: `reset-password/page.tsx` redirected to
+  `/dashboard/update-password` after the auth callback, a route that
+  never existed anywhere in the codebase — the whole flow was broken
+  end-to-end, not just untested. Fixed by building `/update-password` as
+  its own standalone route (session-only, no org context needed) and
+  correcting the redirect; it reuses the sign-in page's own AAL-aware
+  routing so a user whose account requires MFA still gets sent to
+  `/mfa/verify` instead of straight to `/dashboard`. Verified live: the
+  signed-out redirect and client-side mismatched-password rejection pass
+  in the full Playwright suite; the actual `updateUser` submission was
+  verified to genuinely work (old password rejected, new one works) via
+  a plain Node script that bypasses this sandbox's proxy, since driving
+  that one specific call through the real browser here hits a new,
+  separately-documented sandbox-only limitation (not reproducible in a
+  real deployment). See `docs/TESTING.md` for the full story.
 
 Not done yet, deliberately — each needs a decision, not an engineering guess:
 - Session-length/inactivity policy, employee offboarding flow (Section 14

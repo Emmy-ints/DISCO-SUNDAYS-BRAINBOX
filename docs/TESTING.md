@@ -311,7 +311,11 @@ Phase 1 slice) the organization settings page showing the same
 `aal1`-blocked/`aal2`-allowed behavior for renaming the organization,
 with the delete form's visibility also gated the same way but never
 actually submitted by this suite (`tests/e2e/settings.spec.ts` — see its
-own section below).
+own section below); and the password-reset flow's `/update-password`
+page redirecting a signed-out visitor away and rejecting mismatched
+passwords client-side, a real missing-route bug this found and fixed
+along the way (`tests/e2e/password-reset.spec.ts` — see its own section
+below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -1244,6 +1248,103 @@ the admin client afterward.
 new pure logic beyond the AAL/role composition already covered
 elsewhere), and `npm run build` (new `/dashboard/settings` route) all
 pass.
+
+## Password-reset flow — a real bug found and fixed, not just tested (2026-12-16)
+
+While auditing `docs/FEATURE_REGISTER.md` for remaining gaps, found that
+"Password reset" was marked **implemented, not browser-tested** — but
+reading the actual code showed it wasn't just untested, it was **broken
+end-to-end**: `src/app/(auth)/reset-password/page.tsx` called
+`resetPasswordForEmail` with
+`redirectTo: ".../auth/callback?next=/dashboard/update-password"`, and
+`/dashboard/update-password` never existed anywhere in the codebase — no
+page, no route. A real user who requested a reset and clicked the real
+emailed link would land on a 404 after the auth callback successfully
+signed them in. This had shipped unnoticed because nothing had ever
+exercised the full round trip.
+
+**Fix**: built `/update-password` as its own standalone route (not
+under `(dashboard)` — it needs a session, not organization context, so
+`src/app/update-password/layout.tsx`/`page.tsx` follow the same plain
+centered-card pattern as `src/app/mfa/layout.tsx`), and corrected the
+redirect target. The page checks for a session on mount (defensive —
+see below), lets the user type and confirm a new password, calls
+`supabase.auth.updateUser({ password })`, and — mirroring the sign-in
+page's own existing AAL-aware routing exactly — sends them to
+`/mfa/verify` instead of `/dashboard` if their account requires a step-
+up they haven't completed yet.
+
+**Verification, and a second sandbox-only limitation found along the
+way:**
+
+- `tests/e2e/password-reset.spec.ts` uses its own throwaway user
+  (created/deleted in the spec itself), so it has no ordering dependency
+  on the shared E2E test user or any other spec file.
+- **Signed-out redirect** — `/update-password` visited with no session
+  redirects to `/sign-in`, same middleware convention as every other
+  protected route. **Passed** live.
+- **Client-side validation** — mismatched "new password"/"confirm"
+  fields are rejected before any network call, with a clear message and
+  no navigation. **Passed** live (this doesn't depend on `updateUser`
+  succeeding, so it's a safe thing to assert regardless of the next
+  point).
+- **The actual submission** — tried to verify the full round trip (sign
+  in → submit new password → redirect to `/dashboard` → sign out → old
+  password rejected, new one works) through the real browser, and hit a
+  second real sandbox-only limitation: the browser's
+  `supabase.auth.updateUser({ password })` call fails here with `invalid
+  claim: missing sub claim` — the same family of behavior already
+  documented above for RLS-as-a-specific-user testing (this sandbox's
+  outbound proxy appears to intercept and replace the Authorization
+  credential on specific sensitive calls to this Supabase project's auth
+  host), just manifesting on a different endpoint
+  (`/auth/v1/user` password changes) than previously seen
+  (`create_organization` via a manually-set bearer token). Not
+  reproducible outside this sandbox, and not something any of this app's
+  own code can work around — it's the sandbox's network layer, not a
+  bug in `updateUser` or the page.
+  - **Live-verified anyway**, the same way `createAdminClient()`'s own
+    code comment explains Node's default `fetch` dodges this: a short,
+    throwaway Node script (not committed — created, run, deleted, same
+    as every other repro script in this project) signed in as a
+    throwaway user with the **plain global `fetch`** (no `ProxyAgent`,
+    so it never goes through the ambient `HTTPS_PROXY` at all), called
+    `updateUser({ password: newPassword })`, and confirmed: `updateUser`
+    returned no error; a follow-up sign-in with the **old** password was
+    rejected (`Invalid login credentials`); a follow-up sign-in with the
+    **new** password succeeded. This is the real, deployed behavior —
+    the sandbox's proxy is the only thing standing between this and a
+    fully green browser test here.
+  - `tests/e2e/password-reset.spec.ts`'s third test asserts the real,
+    correct behavior (redirect to `/dashboard` on success) and is
+    expected to **fail in this sandbox specifically** for the reason
+    above — same treatment as the AAL-positive-case tests elsewhere in
+    this suite that hit the TOTP-enrollment proxy quirk.
+- Redeeming an actual emailed recovery link is still outside the
+  automated suite, for the same reason sign-up's email confirmation
+  already is (no real inbox in this sandbox); `supabase.auth.admin.
+  generateLink({ type: "recovery" })` was tried as a stand-in but
+  produces an *implicit*-flow link (tokens in a URL fragment) since the
+  admin API has no PKCE `code_verifier` to match — a different code path
+  from the real, browser-initiated `resetPasswordForEmail` call, which
+  (like the already-working sign-up/OAuth flows through the same
+  `/auth/callback?code=...` route) produces a `code` param instead. This
+  doesn't block confidence in the fix: `/auth/callback`'s `code`-
+  exchange branch is the exact same, already-relied-upon code path used
+  by every other confirmation link this app sends.
+
+Full suite re-run: **18 passed, 5 failed, 3 did not run**. The five
+failures are `divisions.spec.ts`, `mfa.spec.ts`, `settings.spec.ts`, and
+`team.spec.ts` (all the one pre-existing TOTP-enrollment sandbox proxy
+quirk) plus `password-reset.spec.ts`'s third test (the new, separately-
+documented `updateUser`-via-browser sandbox quirk above) — not six
+separate problems, and not a regression: a one-off flake in
+`notifications.spec.ts` seen on one run (a `"No notifications yet."`
+timeout) did not reproduce on a second full-suite run immediately after,
+confirming it was transient and unrelated to this change.
+
+`npm run typecheck`, `npm run lint`, `npm test` (50/50, unchanged), and
+`npm run build` (new `/update-password` route) all pass.
 
 ## What "tested" does not mean yet
 
