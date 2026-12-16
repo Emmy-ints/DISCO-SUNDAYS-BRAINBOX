@@ -262,6 +262,21 @@ infrastructure only**:
   payment via the admin client. Full suite re-run: 18/19 passing (same
   pre-existing sandbox proxy MFA quirk, unrelated).
 
+- **Webhook events debugging view is now built and live-verified (task
+  #41, 2026-12-16)**: `/dashboard/webhook-events` lists the org's 200
+  most recent Square webhook deliveries (event type, received time,
+  processed time or "Unprocessed", processing error), gated owner/
+  org_admin only via `canManageOrg` — matching `square_webhook_events_
+  select` RLS exactly, which already treated this table as a debugging
+  surface rather than a routine read (decision #26). No new schema/
+  RLS/permission helper — reuses `canManageOrg` from org settings.
+  Verified live with `tests/e2e/webhook-events.spec.ts` seeding one
+  processed and one errored event via the admin client. Full suite
+  re-run: 16/17 passing (same pre-existing sandbox proxy MFA quirk,
+  unrelated; one unrelated flaky timeout on a prior run of
+  `members.spec.ts` reproduced as a one-off and did not recur on
+  re-run).
+
 **Still blocked** on: Crash Test booking enforcement itself (the
 business rule — one per artist, ever — is confirmed; only how to
 enforce it against Square's booking API is open, and a history view now

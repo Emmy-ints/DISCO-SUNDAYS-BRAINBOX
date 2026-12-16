@@ -296,6 +296,9 @@ synced booking's contact, location, and service
 (`tests/e2e/bookings.spec.ts` — see its own section below); and (since
 Phase 3's fifth slice) the org-wide payments list showing a synced
 payment's contact and formatted amount (`tests/e2e/payments.spec.ts`
+— see its own section below); and (since Phase 3's sixth slice) the
+webhook events debugging view showing a processed event and an errored
+event with its processing error text (`tests/e2e/webhook-events.spec.ts`
 — see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
@@ -863,6 +866,56 @@ zero rows left after the run.
 `npm run typecheck`, `npm test` (50/50, up from 46/46 — the 4 new
 `money.test.ts` tests), `npm run build` (new `/dashboard/payments`
 route appears in the route list), and `npm run lint` all pass.
+
+## Webhook events debugging view — live verification (2026-12-16)
+
+The sixth Phase 3 feature: `/dashboard/webhook-events`, a read-only
+debugging view over `square_webhook_events` — the raw Square delivery
+log, not a business record. Lists the org's 200 most recent webhook
+deliveries, newest first: event type, received time, and either
+"Processed" with a timestamp or the row's `processing_error` text.
+Gated by the existing `canManageOrg` helper (owner/org_admin), matching
+`square_webhook_events_select` RLS exactly — that policy already
+treated this table as a debugging surface rather than a routine read
+(decision #26), so no new schema, RLS, or permission helper was
+needed.
+
+One pre-existing RLS detail worth calling out explicitly:
+`square_webhook_events_select` requires `organization_id is not null`
+in addition to the owner/org_admin role check. An event whose org
+couldn't be resolved at delivery time (see the still-open
+`DISCO_SQUARE_ORGANIZATION_ID` gap in decision #26) is therefore
+invisible on this page to *any* role, owner included — only direct SQL
+access can see those today. This page doesn't work around that; it's a
+pre-existing gap, now documented rather than silently reproduced.
+
+Verified live with a new Playwright spec,
+`tests/e2e/webhook-events.spec.ts`, seeding two throwaway rows directly
+via the admin client (`square_webhook_events` has no insert policy for
+`authenticated` users — only the service-role webhook handler writes
+it): one `payment.updated` event with `processed_at` set, and one
+`booking.created` event with a `processing_error` of "E2E test
+processing error". Confirmed `/dashboard/webhook-events` shows both
+event types, the "Processed" label for the first, and the exact error
+text for the second — then cleaned up both rows.
+
+Ran as part of a full suite re-run, placed alphabetically last (after
+`projects.spec.ts`): **16/17 passed**, including this new spec. The one
+failure is the same pre-existing sandbox proxy MFA quirk described
+above, unrelated to this change. (A standalone re-run of
+`members.spec.ts` alone timed out waiting for the "Create contact"
+button — that's expected and not a regression: that spec, like every
+other one, depends on `auth-flow.spec.ts` having already created the
+shared org earlier in the same suite run, so running it in isolation
+skips that setup. Re-running the *full* suite reproduced 16/17 cleanly,
+with `members.spec.ts` passing, confirming the isolated run wasn't
+measuring anything real.) A follow-up `SELECT count(*)` on
+`square_webhook_events` confirmed zero rows left after the run.
+
+`npm run typecheck`, `npm test` (50/50, unchanged — this page has no
+new pure logic to unit-test, same as `/dashboard/bookings`), `npm run
+build` (new `/dashboard/webhook-events` route appears in the route
+list), and `npm run lint` all pass.
 
 ## What "tested" does not mean yet
 
