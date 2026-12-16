@@ -1,9 +1,11 @@
 # DISCO OS
 
-The shared, multi-company operating platform for Disco Sundays, EmmaForYou,
-and future businesses — recording & audio production, artist development &
-label services, publishing & sync licensing (off until activated), radio &
-media, live events, and digital media/content/technology.
+The operating platform for Disco Sundays (one organization, six divisions)
+and any future businesses the platform's multi-organization support may
+later host — recording & audio production, artist development & label
+services, publishing & sync licensing (off until activated), radio &
+media, live events, and digital media/content/technology. EmmaForYou is
+explicitly not part of this platform's scope.
 
 **Status: Phase 1 foundation + MFA.** Sign-up/sign-in, multi-organization
 membership with Row Level Security, the six divisions (seeded per

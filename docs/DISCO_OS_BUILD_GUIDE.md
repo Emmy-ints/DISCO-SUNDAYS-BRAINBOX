@@ -14,7 +14,7 @@ This guide explains what the platform needs, how the pieces fit together, how Cl
 
 ## 1. The product DISCO OS should become
 
-DISCO OS is intended to manage the work of Disco Sundays, EmmaForYou, and any future businesses from a shared web platform. It should connect people, clients, artists, employees, projects, tasks, events, bookings, documents, communication, finances, websites, content, and performance records. A person who is both an artist and a studio client should have one identity with several relationships, not multiple disconnected profiles.
+DISCO OS is intended to manage the work of Disco Sundays and any future businesses from a shared web platform. EmmaForYou is explicitly **not** part of this platform's scope (confirmed 2026-12-16 — see `docs/DECISIONS_NEEDED.md` #1). It should connect people, clients, artists, employees, projects, tasks, events, bookings, documents, communication, finances, websites, content, and performance records. A person who is both an artist and a studio client should have one identity with several relationships, not multiple disconnected profiles.
 
 The six divisions are:
 

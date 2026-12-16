@@ -7,7 +7,7 @@ history of what was decided and when stays visible.
 
 | # | Decision | Blocks | Status |
 | --- | --- | --- | --- |
-| 1 | Exact organizations and legal/business boundaries (is "Disco Sundays" one organization with six divisions, or do EmmaForYou/Maryland Recording Studio need to be separate organizations in the platform?) | Everything — this is literally what `create_organization` creates | **Open** |
+| 1 | ~~Exact organizations and legal/business boundaries~~ — **Resolved (2026-12-16).** Disco Sundays is **one** organization with the six divisions already seeded by `create_organization` (`recording_audio_production`, `artist_development_label_services`, `publishing_sync_licensing` [off by default], `radio_media`, `live_events_production`, `digital_media_content_technology`) — see `supabase/migrations/20261215090000_foundation.sql`. **EmmaForYou is explicitly out of scope for this platform** — not a division, not a separate organization, not built at all; `docs/DISCO_OS_BUILD_GUIDE.md` updated to remove it from the product description. No code change was needed: the schema already matched "one org, six divisions" before this was confirmed. | Everything — this is literally what `create_organization` creates | **Resolved** |
 | 2 | Employee/contractor/client/artist role names and access, beyond the Phase 1 baseline in `docs/PERMISSION_MATRIX.md` | Phase 2+ permission scoping | **Open** (baseline implemented, refinement pending) |
 | 3 | Unlimited Membership: benefits, limits, rollover, renewal, cancellation, inactivity, pricing/tax | Phase 3 | **Open** |
 | 4 | Crash Test: service definition, booking rules, paid/free, duration | Phase 3 | **Open** |

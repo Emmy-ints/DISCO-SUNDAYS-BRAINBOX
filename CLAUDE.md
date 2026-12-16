@@ -2,9 +2,11 @@
 
 ## Product
 
-DISCO OS is a multi-organization business platform for Disco Sundays,
-EmmaForYou and future entities. Six divisions share core people, contacts,
-projects, tasks, files, calendar, permissions and activity history.
+DISCO OS is a business platform, with multi-organization support, built
+for Disco Sundays — one organization with six divisions sharing core
+people, contacts, projects, tasks, files, calendar, permissions and
+activity history. EmmaForYou is explicitly not part of this platform's
+scope (see `docs/DECISIONS_NEEDED.md` #1).
 **Publishing & Sync Licensing stays OFF/ON HOLD** (seeded `enabled = false`
 on every organization) until the business explicitly activates it — never
 flip that default.
