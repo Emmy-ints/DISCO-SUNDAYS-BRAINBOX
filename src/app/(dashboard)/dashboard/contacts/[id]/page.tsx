@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { CommentThread } from "@/components/comment-thread";
 
 export default async function ContactDetailPage({
   params,
@@ -149,6 +150,20 @@ export default async function ContactDetailPage({
               Add contact method
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Comments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CommentThread
+            parent={{ contact_id: contact.id }}
+            redirectPath={`/dashboard/contacts/${contact.id}`}
+            currentUserId={context.user.id}
+            currentUserRole={active.role}
+          />
         </CardContent>
       </Card>
     </div>

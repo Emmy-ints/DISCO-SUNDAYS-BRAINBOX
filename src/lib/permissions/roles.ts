@@ -65,3 +65,23 @@ export function canReadWriteProjects(role: MembershipRole | undefined): boolean 
 export function canDeleteProjects(role: MembershipRole | undefined): boolean {
   return !!role && PROJECTS_DELETE_ROLES.includes(role);
 }
+
+/**
+ * Mirrors supabase/migrations/20261218090000_comments.sql — see
+ * docs/DECISIONS_NEEDED.md #23. Read/write reuses the same roles as the
+ * commented-on entity; moderation (deleting someone else's comment) is
+ * owner/org_admin-only, which happens to be the same role list as
+ * CONTACTS_DELETE_ROLES/PROJECTS_DELETE_ROLES today but is named
+ * separately since the RLS policy itself is a separate rule (an
+ * author can always delete their own comment regardless of role).
+ */
+export const COMMENTS_READ_WRITE_ROLES = INTERNAL_READ_WRITE_ROLES;
+export const COMMENTS_MODERATE_ROLES = INTERNAL_DELETE_ROLES;
+
+export function canReadWriteComments(role: MembershipRole | undefined): boolean {
+  return !!role && COMMENTS_READ_WRITE_ROLES.includes(role);
+}
+
+export function canModerateComments(role: MembershipRole | undefined): boolean {
+  return !!role && COMMENTS_MODERATE_ROLES.includes(role);
+}

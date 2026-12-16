@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { CommentThread } from "@/components/comment-thread";
 
 export default async function TaskDetailPage({
   params,
@@ -117,6 +118,20 @@ export default async function TaskDetailPage({
             </form>
           </CardFooter>
         )}
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Comments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CommentThread
+            parent={{ task_id: task.id }}
+            redirectPath={`/dashboard/projects/${project.id}/tasks/${task.id}`}
+            currentUserId={context.user.id}
+            currentUserRole={active.role}
+          />
+        </CardContent>
       </Card>
     </div>
   );

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { CommentThread } from "@/components/comment-thread";
 
 const TASK_STATUS_LABELS: Record<string, string> = {
   todo: "To do",
@@ -125,6 +126,20 @@ export default async function ProjectDetailPage({
           ) : (
             <p className="px-6 py-4 text-sm text-muted-foreground">No tasks yet.</p>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Comments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CommentThread
+            parent={{ project_id: project.id }}
+            redirectPath={`/dashboard/projects/${project.id}`}
+            currentUserId={context.user.id}
+            currentUserRole={active.role}
+          />
         </CardContent>
       </Card>
     </div>

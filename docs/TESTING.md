@@ -176,7 +176,26 @@ with the right role label; a wrong-password attempt being rejected; a
 signed-out visit to `/dashboard` redirecting to `/sign-in`; and (since
 Phase 2 slice 1) creating, editing, and deleting a CRM contact and
 managing its contact methods (`tests/e2e/contacts.spec.ts`) as the org's
-owner.
+owner; (since Phase 2 slice 2) creating a project and a task, editing
+both, and deleting both (`tests/e2e/projects.spec.ts`); and (since Phase
+2 slice 3) adding, editing, and deleting a comment on a project, plus
+confirming the project's creation shows up in the owner-only activity
+feed (`tests/e2e/comments.spec.ts`).
+
+A real bug was caught and fixed while writing `comments.spec.ts`: the
+test used `getByRole("button", { name: "Save" })` and
+`{ name: "Delete" }`, both of which are substring matches by default —
+the first ambiguously matched the project form's "Save changes" button
+too, and the second would have matched "Delete project" once the test
+reached that point. Fixed with `exact: true` on both, the same fix
+pattern already used once for `{ name: "Contacts" }` in
+`contacts.spec.ts`. The first failure aborted the test before its own
+cleanup step ran, which left a stray project behind for the rest of that
+suite run and made the next file (`projects.spec.ts`) fail its "no
+projects yet" assertion too — a reminder that one test's incomplete
+cleanup can cascade into a later file's failure when they share one
+test user, not a second independent bug. Global teardown still removed
+everything at the end of that run; re-run twice clean after the fix.
 
 Run it locally with:
 

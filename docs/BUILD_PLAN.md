@@ -63,8 +63,16 @@ roles), the list/create/view/edit UI, and a browser E2E test
 Slice 2 (projects/tasks) **done**: schema + RLS (RLS-verified live,
 cascade-delete and audit coverage confirmed, no new bugs — the CRM
 contacts lessons applied up front), the list/create/view/edit UI for
-both, and a browser E2E test (`tests/e2e/projects.spec.ts`). Next slice:
-comments/activity feed, in-app notifications, calendar.
+both, and a browser E2E test (`tests/e2e/projects.spec.ts`).
+
+Slice 3, part 1 (comments + activity feed) **done**: one shared
+`comments` table for contacts/projects/tasks with RLS (RLS-verified
+live; found & fixed a real `auth_rls_initplan` performance issue before
+shipping), a comment thread embedded on each entity's detail page, an
+owner/org_admin-only activity feed built on the existing `audit_log`
+table (no new schema), and a browser E2E test
+(`tests/e2e/comments.spec.ts`). Next: in-app notifications, then a
+calendar view.
 
 ## Phase 3 — studio operating workflows (blocked)
 
