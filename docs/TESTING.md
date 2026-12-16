@@ -167,6 +167,62 @@ comments; `audit_log` recorded `comment.insert`/`comment.update`/
 `comment.delete`. All fixtures cleaned up and confirmed zero-residue
 afterward, both before and after the performance fix.
 
+### What this caught during Phase 2 slice 3, part 2 (notifications)
+
+Caught one real bug in the migration **before** applying it, by
+reasoning through the trigger function rather than by a live test: the
+first draft of `notify_task_assignment()` referenced `old.assignee_id`
+inside a single boolean expression guarded by an `or`, relying on
+short-circuit evaluation to avoid touching `OLD` on an `INSERT` (where
+`OLD` is unassigned and referencing it raises a hard error). Postgres's
+own documentation explicitly says subexpression evaluation order,
+short-circuiting included, is "probably" but not guaranteed — so this
+would have been a timebomb that happened to work in testing and then
+broken in some future planner choice. Fixed by branching on `tg_op`
+explicitly (`if tg_op = 'INSERT' then ... else ... end if`) so `OLD` is
+never referenced on the `INSERT` code path at all, not just
+conditionally skipped.
+
+The RLS/trigger policies themselves applied the `(select auth.uid())`
+lesson from the comments slice **from the start** this time —
+`get_advisors` (performance) confirmed no new `auth_rls_initplan`
+findings for `notifications_select`/`update`/`delete`, unlike comments'
+first draft.
+
+Live verification pass: task-assignment trigger fires on insert and on
+reassignment, with the correct recipient; self-assignment and
+self-reassignment correctly produce zero notifications; a staff member
+commenting on an owner-created project notifies the owner with the
+right entity label; the comment author commenting on their own entity
+produces zero self-notifications; RLS scopes select to `recipient_id =
+auth.uid()` only (staff saw only their 2 task-assignment notifications,
+owner only their 1 comment notification, a third outsider user saw 0);
+a non-recipient's attempt to mark another user's notification read was
+a silent no-op, while the real recipient's own mark-read succeeded; a
+non-recipient's delete attempt was denied (row count unchanged), while
+the real recipient's own delete succeeded. All fixtures cleaned up and
+confirmed zero-residue afterward.
+
+Writing the UI and its E2E test surfaced a second, more consequential
+bug, this time in Phase 2 slice 2 (projects/tasks) and slice 1 (CRM
+contacts) — not in anything from this part of the build. `contacts`,
+`projects` and `tasks` all have a `created_by uuid references
+auth.users (id)` column, but none of `createContactAction`,
+`createProjectAction` or `createTaskAction` ever set it — every row
+those actions create has `created_by = null`. `notify_comment_created()`
+looks up `created_by` to decide who to notify about a new comment, so
+with this bug **every "someone commented on your entity" notification
+silently never fired**, for any contact/project/task ever created
+through the app. This was caught by a first draft of
+`tests/e2e/notifications.spec.ts` whose comment-notification test failed
+cleanly (no notification appeared) and then confirmed by reading
+`src/app/(dashboard)/dashboard/projects/actions.ts` and the sibling
+contacts action file, not by reasoning about SQL in isolation. Fixed by
+setting `created_by: userId` (from `getUserContext()`) in all three
+create actions. Re-ran the full E2E suite live twice after the fix:
+13/13 both times, zero residual fixtures confirmed via `execute_sql`,
+and a fresh `get_advisors` pass showed no new findings.
+
 ## Browser end-to-end tests (Playwright)
 
 `tests/e2e/` drives the real pages in a real browser against the live
@@ -180,7 +236,19 @@ owner; (since Phase 2 slice 2) creating a project and a task, editing
 both, and deleting both (`tests/e2e/projects.spec.ts`); and (since Phase
 2 slice 3) adding, editing, and deleting a comment on a project, plus
 confirming the project's creation shows up in the owner-only activity
-feed (`tests/e2e/comments.spec.ts`).
+feed (`tests/e2e/comments.spec.ts`); and (since Phase 2 slice 3, part 2)
+receiving, marking read, and deleting both notification types —
+someone else's comment and a task assignment — including the dashboard
+nav's unread-count badge appearing and clearing
+(`tests/e2e/notifications.spec.ts`). Both of that feature's triggers
+deliberately suppress self-notifications, so the shared single test
+user can never trigger either one acting alone; the comment-notification
+test creates one throwaway second user via the admin client (never
+signed into the browser, only used to author a comment as someone other
+than the test user) to exercise the real trigger, and the
+task-assignment test reassigns a task directly via the admin client
+(whose requests carry no `auth.uid()`, so the trigger's
+"don't-notify-yourself" check can't suppress it either).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and

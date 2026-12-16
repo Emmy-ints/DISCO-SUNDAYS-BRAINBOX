@@ -70,6 +70,22 @@ have their own, stricter rule:
 A default, not confirmed business policy — see decision #23 in
 `docs/DECISIONS_NEEDED.md`.
 
+## Notifications (Phase 2 slice 3, part 2)
+
+Since `supabase/migrations/20261219090000_notifications.sql`. Not
+role-based at all — purely recipient-scoped:
+
+| Who | Read / mark read / delete a notification |
+| --- | --- |
+| The notification's own `recipient_id` | Yes |
+| Anyone else, any role | No access |
+
+Rows are created only by `SECURITY DEFINER` triggers (task assignment,
+new comment on something you created) — no role, including `owner`, can
+insert one directly. Which events trigger a notification is a default,
+not confirmed business policy — see decision #24 in
+`docs/DECISIONS_NEEDED.md`.
+
 ## Enforcement
 
 Every rule above is a Postgres **Row Level Security** policy on the

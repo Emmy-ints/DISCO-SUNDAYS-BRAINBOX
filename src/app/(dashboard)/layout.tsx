@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUserContext } from "@/lib/permissions/context";
+import { createClient } from "@/lib/supabase/server";
 import { signOutAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { OrgSwitcher } from "@/components/org-switcher";
@@ -11,6 +12,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (!context) {
     redirect("/sign-in");
+  }
+
+  let unreadNotifications = 0;
+  if (context.activeMembership) {
+    const supabase = await createClient();
+    const { count } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", context.activeMembership.organization_id)
+      .is("read_at", null);
+    unreadNotifications = count ?? 0;
   }
 
   return (
@@ -33,6 +45,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </Link>
           <Link href="/dashboard/activity" className="hover:underline">
             Activity
+          </Link>
+          <Link href="/dashboard/notifications" className="hover:underline">
+            Notifications
+            {unreadNotifications > 0 ? (
+              <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground">
+                {unreadNotifications}
+              </span>
+            ) : null}
           </Link>
           <Link href="/dashboard/account/security" className="hover:underline">
             Security

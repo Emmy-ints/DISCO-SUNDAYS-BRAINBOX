@@ -13,6 +13,13 @@ async function requireActiveOrgId(): Promise<string> {
   return context.activeMembership.organization_id;
 }
 
+async function requireActiveOrgAndUser(): Promise<{ organizationId: string; userId: string }> {
+  const context = await getUserContext();
+  if (!context) redirect("/sign-in");
+  if (!context.activeMembership) redirect("/dashboard");
+  return { organizationId: context.activeMembership.organization_id, userId: context.user.id };
+}
+
 function requiredString(formData: FormData, key: string): string {
   const value = String(formData.get(key) ?? "").trim();
   if (!value) throw new Error(`${key} is required.`);
@@ -25,7 +32,7 @@ function optionalString(formData: FormData, key: string): string | null {
 }
 
 export async function createContactAction(formData: FormData) {
-  const organizationId = await requireActiveOrgId();
+  const { organizationId, userId } = await requireActiveOrgAndUser();
   const displayName = requiredString(formData, "display_name");
   const company = optionalString(formData, "company");
   const source = optionalString(formData, "source");
@@ -40,6 +47,7 @@ export async function createContactAction(formData: FormData) {
       company,
       source,
       notes,
+      created_by: userId,
     })
     .select("id")
     .single();

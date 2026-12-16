@@ -71,8 +71,19 @@ live; found & fixed a real `auth_rls_initplan` performance issue before
 shipping), a comment thread embedded on each entity's detail page, an
 owner/org_admin-only activity feed built on the existing `audit_log`
 table (no new schema), and a browser E2E test
-(`tests/e2e/comments.spec.ts`). Next: in-app notifications, then a
-calendar view.
+(`tests/e2e/comments.spec.ts`).
+
+Slice 3, part 2 (in-app notifications) **done**: a `notifications`
+table, recipient-scoped RLS (RLS/trigger-verified live, no new
+`auth_rls_initplan` findings this time), two `SECURITY DEFINER`
+triggers (task assignment, new comment — both suppress
+self-notifications), a notifications list page with mark-read/delete/
+mark-all-read, an unread-count badge in the dashboard nav, and a
+browser E2E test (`tests/e2e/notifications.spec.ts`). Also found & fixed
+a real bug this surfaced: `created_by` was never set when creating a
+contact/project/task, so "someone commented on your entity"
+notifications could never fire — see `docs/TESTING.md`. Next: a
+calendar view, the last piece of this slice.
 
 ## Phase 3 — studio operating workflows (blocked)
 

@@ -6,11 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserContext } from "@/lib/permissions/context";
 import type { Enums } from "@/lib/supabase/types";
 
-async function requireActiveOrgId(): Promise<string> {
+async function requireActiveOrgAndUser(): Promise<{ organizationId: string; userId: string }> {
   const context = await getUserContext();
   if (!context) redirect("/sign-in");
   if (!context.activeMembership) redirect("/dashboard");
-  return context.activeMembership.organization_id;
+  return { organizationId: context.activeMembership.organization_id, userId: context.user.id };
 }
 
 function requiredString(formData: FormData, key: string): string {
@@ -25,14 +25,14 @@ function optionalString(formData: FormData, key: string): string | null {
 }
 
 export async function createProjectAction(formData: FormData) {
-  const organizationId = await requireActiveOrgId();
+  const { organizationId, userId } = await requireActiveOrgAndUser();
   const name = requiredString(formData, "name");
   const description = optionalString(formData, "description");
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("projects")
-    .insert({ organization_id: organizationId, name, description })
+    .insert({ organization_id: organizationId, name, description, created_by: userId })
     .select("id")
     .single();
 
@@ -74,7 +74,7 @@ export async function deleteProjectAction(formData: FormData) {
 }
 
 export async function createTaskAction(formData: FormData) {
-  const organizationId = await requireActiveOrgId();
+  const { organizationId, userId } = await requireActiveOrgAndUser();
   const projectId = requiredString(formData, "project_id");
   const title = requiredString(formData, "title");
   const description = optionalString(formData, "description");
@@ -94,6 +94,7 @@ export async function createTaskAction(formData: FormData) {
       description,
       assignee_id: assigneeId,
       due_date: dueDate,
+      created_by: userId,
     })
     .select("id")
     .single();
