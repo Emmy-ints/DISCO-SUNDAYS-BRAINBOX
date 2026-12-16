@@ -202,13 +202,28 @@ infrastructure only**:
   feature). Unit tests 6/6. See `docs/TESTING.md` for the full sequence
   and `docs/FEATURE_REGISTER.md` for the row.
 
+- **Membership entitlement dashboard is now built and live-verified
+  (task #37, 2026-12-16)**: `/dashboard/members` lists contacts whose
+  Square payment history looks like an active Unlimited Member
+  (decision #30 — a $200 USD `COMPLETED` payment within the last 35
+  days, since the Square sync has no subscription record of its own),
+  each with their last payment date and today's booked minutes against
+  the 4hr/day cap (decision #3), computed from existing `bookings`/
+  `booking_segments` data. No new schema/RLS — gated by a new
+  `canReadPayments` helper mirroring the existing `payments_select`
+  policy (`owner`/`org_admin`/`finance`). Verified live with
+  `tests/e2e/members.spec.ts` (a $200 payment + a 90-minute booking
+  seeded via the admin client shows up; a $75 payment for a different
+  contact doesn't), run as part of a full suite re-run (15/16 — same
+  pre-existing sandbox proxy MFA quirk, unrelated). Unit tests 9/9. The
+  35-day active window is an implementation default, not confirmed
+  policy — flagged in decision #30 and the code's own comment.
+
 **Still blocked** on: Crash Test booking enforcement itself (the
 business rule — one per artist, ever — is confirmed; only how to
 enforce it against Square's booking API is open, and a history view now
-exists for staff in the meantime), mix/master revision limits/QC/
-approval authority, and the membership entitlement dashboard (owner
-confirmed inferring active status from recurring payment pattern, not
-yet started) — none of these should be guessed.
+exists for staff in the meantime), and mix/master revision limits/QC/
+approval authority — none of these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 

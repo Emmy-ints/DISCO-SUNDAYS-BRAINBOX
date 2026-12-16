@@ -283,7 +283,11 @@ the next month, and reappearing via the "Today" shortcut
 contact's "Crash Test history" card showing only its Crash-Test-named
 synced bookings, seeded via the admin client since those tables have no
 insert policy for `authenticated` users (`tests/e2e/crash-test.spec.ts`
-— see its own section below for the full sequence).
+— see its own section below for the full sequence); and (since Phase
+3's second slice) the membership entitlement dashboard showing an
+inferred active member's today's usage and excluding a non-member,
+same admin-client-seeding reason (`tests/e2e/members.spec.ts` — see its
+own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -678,6 +682,57 @@ account), not left behind by it.
 `npm run typecheck`, `npm test` (30/30, up from 24/24 — the 6 new
 `crash-test.test.ts` tests), `npm run build`, and `npm run lint` all
 pass.
+
+## Membership entitlement dashboard — live verification (2026-12-16)
+
+The second Phase 3 feature: `/dashboard/members`, matching decision #30
+(`docs/DECISIONS_NEEDED.md`) — the Square sync has no subscription
+record of its own, so an active Unlimited Member is inferred from
+payment history rather than a synced subscription. `src/lib/square/
+membership.ts`'s `getMembershipStatus()` takes a contact's `payments`
+rows and reports active if the most recent `COMPLETED` $200 USD payment
+is within `MEMBERSHIP_ACTIVE_WINDOW_DAYS` (35, a default flagged as not
+confirmed policy). Unit tests: `src/lib/square/membership.test.ts`
+(9/9) — active within the window, lapsed just past it, active exactly
+at the edge, no payments at all, wrong amount/currency/status each
+ignored, picks the most recent among several, and a non-membership
+payment doesn't mask an earlier real one.
+
+Gated by a new `canReadPayments` permission helper
+(`src/lib/permissions/roles.ts`) mirroring the existing
+`payments_select` RLS policy exactly (`owner`/`org_admin`/`finance`) —
+narrower than the CRM contacts/projects read-write set, since this
+surfaces payment amounts. No new schema or RLS policy: the page reads
+the existing `payments`/`bookings`/`booking_segments` tables.
+
+Verified live with a new Playwright spec, `tests/e2e/members.spec.ts`,
+seeding data via the admin client (same reason as `crash-test.spec.ts`
+— these tables have no insert policy for `authenticated` users):
+
+1. Create two throwaway contacts through the UI.
+2. Via the admin client: insert a `COMPLETED` $200 USD payment for the
+   first contact (a genuine membership payment) and a `COMPLETED` $75
+   USD payment for the second (an unrelated charge, to prove the match
+   is selective) — plus a booking for the first contact starting "now"
+   with a 90-minute `booking_segments` row, to exercise the daily-usage
+   figure.
+3. Load `/dashboard/members`: confirms the first contact appears with
+   "Today: 90 / 240 min", and the second contact's name doesn't appear
+   anywhere on the page.
+4. Clean up: delete the booking (cascades its segment), both payments,
+   then both contacts through the UI, in a `finally` block.
+
+Ran as part of a full suite re-run, inserted alphabetically between
+`crash-test.spec.ts` and `mfa.spec.ts`: **15/16 passed**, including this
+new spec. The one failure is the same pre-existing sandbox proxy quirk
+described above (`mfa.spec.ts`'s wrong-code-during-enrollment case) —
+unrelated to this feature, not touched here. A follow-up
+`SELECT count(*)` across `contacts`/`bookings`/`booking_segments`/
+`payments` confirmed zero rows left in any of the four after the run.
+
+`npm run typecheck`, `npm test` (39/39, up from 30/30 — the 9 new
+`membership.test.ts` tests), `npm run build` (new `/dashboard/members`
+route appears in the route list), and `npm run lint` all pass.
 
 ## What "tested" does not mean yet
 

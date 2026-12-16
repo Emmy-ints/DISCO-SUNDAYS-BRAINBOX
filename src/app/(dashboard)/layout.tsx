@@ -49,6 +49,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard/activity" className="hover:underline">
             Activity
           </Link>
+          <Link href="/dashboard/members" className="hover:underline">
+            Members
+          </Link>
           <Link href="/dashboard/notifications" className="hover:underline">
             Notifications
             {unreadNotifications > 0 ? (

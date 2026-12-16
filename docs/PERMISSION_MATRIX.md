@@ -136,6 +136,14 @@ default, not confirmed business policy — see decision #26 in
 `docs/DECISIONS_NEEDED.md`. Live-RLS-verified with throwaway fixtures —
 see `docs/TESTING.md`.
 
+The membership entitlement dashboard (`/dashboard/members`, decision
+#30) is a derived view over `payments` (whether a contact's recent
+payment history looks like an active Unlimited Member) and `bookings`/
+`booking_segments` (today's usage) - no new table or RLS policy, just a
+UI gate (`canReadPayments`) that mirrors `payments_select` exactly
+(`owner`/`org_admin`/`finance`), narrower than the contacts/projects
+read-write set above, since it surfaces payment amounts.
+
 ## Enforcement
 
 Every rule above is a Postgres **Row Level Security** policy on the

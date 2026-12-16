@@ -108,3 +108,17 @@ export function canReadWriteComments(roles: MembershipRole[] | undefined): boole
 export function canModerateComments(roles: MembershipRole[] | undefined): boolean {
   return hasAnyRole(roles, COMMENTS_MODERATE_ROLES);
 }
+
+/**
+ * Mirrors the `payments_select` RLS policy in
+ * supabase/migrations/20261221090000_square_sync.sql — narrower than
+ * CONTACTS_READ_WRITE_ROLES (no `division_manager`/`staff`/`contractor`):
+ * payment amounts are treated as financial data, not general internal-work
+ * data. The membership entitlement dashboard (decision #30) is gated on
+ * this, not CONTACTS_READ_WRITE_ROLES, since it's derived from payments.
+ */
+export const PAYMENTS_READ_ROLES: MembershipRole[] = ["owner", "org_admin", "finance"];
+
+export function canReadPayments(roles: MembershipRole[] | undefined): boolean {
+  return hasAnyRole(roles, PAYMENTS_READ_ROLES);
+}
