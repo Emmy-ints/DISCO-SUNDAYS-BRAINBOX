@@ -184,11 +184,31 @@ infrastructure only**:
   (dev only has throwaway test orgs) — the owner needs to actually sign
   up and create the real org first.
 
-**Still blocked** on: Crash Test booking enforcement (the business rule
-itself — one per artist, ever — is now confirmed; only how to enforce
-it against Square's booking API is open), mix/master revision
-limits/QC/approval authority, and the exact bookings/payments data
-model for the Square sync — none of these should be guessed.
+- **Crash Test history is now built and live-verified (task #36,
+  2026-12-16)**: a read-only "Crash Test history" card on
+  `/dashboard/contacts/[id]`, `src/lib/square/crash-test.ts`'s
+  `isCrashTestServiceName()` matching `booking_segments
+  .service_variation_name` (Square's own passthrough catalog text, no
+  DISCO-owned taxonomy) case-insensitively. No new schema/RLS — reuses
+  the contact page's existing access gate and the Square sync tables'
+  existing read-only select policies. Deliberately does not enforce the
+  one-per-artist rule (decision #4) — Square is the real booking system
+  and isn't gated by this app — it's a history for staff to apply the
+  rule themselves. Verified live with a new `tests/e2e/crash-test.spec.ts`
+  seeding throwaway bookings via the admin client (since those tables
+  have no insert policy for `authenticated` users), run as part of a
+  full suite re-run (14/15 — the one failure is the pre-existing sandbox
+  proxy quirk documented in `docs/TESTING.md`, unrelated to this
+  feature). Unit tests 6/6. See `docs/TESTING.md` for the full sequence
+  and `docs/FEATURE_REGISTER.md` for the row.
+
+**Still blocked** on: Crash Test booking enforcement itself (the
+business rule — one per artist, ever — is confirmed; only how to
+enforce it against Square's booking API is open, and a history view now
+exists for staff in the meantime), mix/master revision limits/QC/
+approval authority, and the membership entitlement dashboard (owner
+confirmed inferring active status from recurring payment pattern, not
+yet started) — none of these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 

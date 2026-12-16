@@ -279,7 +279,11 @@ task-assignment test reassigns a task directly via the admin client
 Phase 2 slice 3, part 3) a task's due date appearing on the right day
 of the calendar's current-month view, disappearing when navigating to
 the next month, and reappearing via the "Today" shortcut
-(`tests/e2e/calendar.spec.ts`).
+(`tests/e2e/calendar.spec.ts`); and (since Phase 3's first slice) a
+contact's "Crash Test history" card showing only its Crash-Test-named
+synced bookings, seeded via the admin client since those tables have no
+insert policy for `authenticated` users (`tests/e2e/crash-test.spec.ts`
+— see its own section below for the full sequence).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -612,6 +616,67 @@ rows created during this verification were deleted; a follow-up
 `npm run typecheck`, `npm run build` (new `/api/webhooks/square` route
 appears in the route list), `npm test` (24/24, up from 12/12 — the 7
 signature tests + 5 display-name tests above), and `npm run lint` all
+pass.
+
+## Crash Test history on the contact page — live verification (2026-12-16)
+
+The first Phase 3 feature: a read-only "Crash Test history" card on
+`/dashboard/contacts/[id]`, matching decision #4
+(`docs/DECISIONS_NEEDED.md`) — Crash Test is meant to be booked once per
+artist, ever, but Square is the real booking system (decision #13) and
+isn't gated by this app, so this is a history for staff to apply that
+rule themselves, not an enforced limit. `src/lib/square/crash-test.ts`'s
+`isCrashTestServiceName()` matches `booking_segments.service_variation_name`
+case-insensitively as a substring, since that column is passthrough text
+from Square's own catalog (see the Square sync schema's header comment)
+and the exact catalog item name isn't confirmed character-for-character.
+Unit tests: `src/lib/square/crash-test.test.ts` (6/6) — matches Square's
+real catalog item name, case-insensitively, and as a substring; doesn't
+match an unrelated service name, `null`, or an empty string.
+
+`bookings`/`booking_segments` have no insert policy for `authenticated`
+users (only the webhook handler's service-role client writes them), so
+this was verified end-to-end with a new Playwright spec,
+`tests/e2e/crash-test.spec.ts`, that seeds two throwaway bookings via the
+admin client — the same pattern `notifications.spec.ts` already uses for
+seeding data the UI itself can't create — then loads the real contact
+page in a real signed-in browser session:
+
+1. Create a throwaway contact ("Grace Hopper") through the UI.
+2. Via the admin client: look up the signed-in test user's
+   `organization_id` from `memberships`, then insert two bookings for
+   that contact — one with a `booking_segments` row named "Disco Sundays
+   Crash Test" (Square's real catalog item name), one named "Mixing
+   Session" (an unrelated service) — to prove the match is selective, not
+   just "any booking shows up here."
+3. Reload the contact page: confirms the Crash Test booking's date is
+   shown and the Mixing Session booking's date is not, and that the
+   empty-state copy ("No Crash Test booking synced...") is gone now that
+   a match exists.
+4. Clean up: delete both bookings (cascades their `booking_segments`),
+   then delete the contact through the UI, in a `finally` block so
+   cleanup runs even if an assertion fails.
+
+Ran as part of a full suite re-run (not just this one spec file) to
+confirm inserting a new spec alphabetically between `contacts.spec.ts`
+and `mfa.spec.ts` doesn't disturb the shared-test-user state the other
+files depend on: **14/15 passed**, including this new spec. The one
+failure (`mfa.spec.ts`'s "entering a wrong code during enrollment"
+case) is the sandbox's own pre-existing, already-documented quirk above
+— the proxy's host-wide credential injection (now also carrying the
+dev project's service-role key, requested via `request_credential` for
+this run) clobbers the browser's own Authorization header on
+`/auth/v1/factors`, a GoTrue endpoint that validates the caller's real
+JWT — not a regression from this feature, and not touched here, per the
+existing guidance not to work around it by changing the app or the
+proxy. A follow-up `SELECT count(*)` across `contacts`/`bookings`/
+`booking_segments` confirmed zero rows left in any of the three after
+the run; the 12 organizations/5 users still in the dev project predate
+this run (from 2026-12-15 diagnostic/setup work and the real owner's
+account), not left behind by it.
+
+`npm run typecheck`, `npm test` (30/30, up from 24/24 — the 6 new
+`crash-test.test.ts` tests), `npm run build`, and `npm run lint` all
 pass.
 
 ## What "tested" does not mean yet
