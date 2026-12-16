@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { CommentThread } from "@/components/comment-thread";
 import { isCrashTestServiceName } from "@/lib/square/crash-test";
+import { classifyMixMasterServiceName, type MixMasterServiceType } from "@/lib/square/mix-master";
 
 export default async function ContactDetailPage({
   params,
@@ -67,6 +68,30 @@ export default async function ContactDetailPage({
   const crashTestBookings = (contactBookings ?? []).filter((booking) =>
     booking.booking_segments.some((segment) => isCrashTestServiceName(segment.service_variation_name)),
   );
+
+  // Decision #7 (docs/DECISIONS_NEEDED.md): Mixing ($75/1hr) and Mastering
+  // ($50/2hr) are two separate services. Same read-only, non-enforcing
+  // approach as Crash Test history above — revision limits/QC/approval
+  // authority remain open and aren't modeled here.
+  const mixMasterSessions: {
+    bookingId: string;
+    type: MixMasterServiceType;
+    startsAt: string | null;
+    status: string;
+  }[] = [];
+  for (const booking of contactBookings ?? []) {
+    for (const segment of booking.booking_segments) {
+      const type = classifyMixMasterServiceName(segment.service_variation_name);
+      if (type) {
+        mixMasterSessions.push({
+          bookingId: booking.id,
+          type,
+          startsAt: booking.starts_at,
+          status: booking.status,
+        });
+      }
+    }
+  }
 
   const canDelete = canDeleteContacts(active.role);
 
@@ -202,6 +227,37 @@ export default async function ContactDetailPage({
           ) : (
             <p className="text-sm text-muted-foreground">
               No Crash Test booking synced from Square for this contact yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Mix/Master sessions</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {mixMasterSessions.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {mixMasterSessions.map((session, index) => (
+                <li
+                  key={`${session.bookingId}-${index}`}
+                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                >
+                  <span>
+                    <span className="capitalize">{session.type}</span>
+                    {" — "}
+                    {session.startsAt
+                      ? new Date(session.startsAt).toLocaleDateString()
+                      : "Date unknown"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{session.status}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No Mixing or Mastering session synced from Square for this contact yet.
             </p>
           )}
         </CardContent>

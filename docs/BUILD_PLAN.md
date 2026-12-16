@@ -219,11 +219,30 @@ infrastructure only**:
   35-day active window is an implementation default, not confirmed
   policy — flagged in decision #30 and the code's own comment.
 
+- **Mix/Master session list is now built and live-verified (task #38,
+  2026-12-16)**: a read-only "Mix/Master sessions" list on
+  `/dashboard/contacts/[id]`, `src/lib/square/mix-master.ts`'s
+  `classifyMixMasterServiceName()` matching `booking_segments
+  .service_variation_name` case-insensitively for "mixing"/"mastering"
+  — same passthrough-text reasoning and same read-only, non-enforcing
+  approach as Crash Test history. No new schema/RLS. Verified live with
+  `tests/e2e/mix-master.spec.ts` seeding a Mixing booking, a Mastering
+  booking, and a Crash-Test-named booking via the admin client,
+  confirming only the first two appear here and the third doesn't. Run
+  as part of a full suite re-run — this surfaced and fixed a real test
+  bug, not an application bug: `crash-test.spec.ts`'s own assertion
+  that a non-matching booking's date "doesn't appear anywhere on the
+  page" went stale once this card started legitimately showing that
+  same date; fixed by scoping that assertion to the Crash Test card
+  specifically. 16/17 passing after the fix (the one failure is the
+  same pre-existing sandbox proxy quirk, unrelated). Unit tests 7/7.
+
 **Still blocked** on: Crash Test booking enforcement itself (the
 business rule — one per artist, ever — is confirmed; only how to
 enforce it against Square's booking API is open, and a history view now
 exists for staff in the meantime), and mix/master revision limits/QC/
-approval authority — none of these should be guessed.
+approval authority (visibility into booked sessions now exists; the
+policy itself remains undecided) — none of these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 

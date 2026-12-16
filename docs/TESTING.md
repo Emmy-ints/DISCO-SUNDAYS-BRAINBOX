@@ -287,7 +287,10 @@ insert policy for `authenticated` users (`tests/e2e/crash-test.spec.ts`
 3's second slice) the membership entitlement dashboard showing an
 inferred active member's today's usage and excluding a non-member,
 same admin-client-seeding reason (`tests/e2e/members.spec.ts` — see its
-own section below).
+own section below); and (since Phase 3's third slice) the contact
+page's Mix/Master sessions list showing Mixing and Mastering bookings
+and excluding a Crash Test booking, same reason
+(`tests/e2e/mix-master.spec.ts` — see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -733,6 +736,53 @@ unrelated to this feature, not touched here. A follow-up
 `npm run typecheck`, `npm test` (39/39, up from 30/30 — the 9 new
 `membership.test.ts` tests), `npm run build` (new `/dashboard/members`
 route appears in the route list), and `npm run lint` all pass.
+
+## Mix/Master session list on the contact page — live verification (2026-12-16)
+
+The third Phase 3 feature: a read-only "Mix/Master sessions" list on
+`/dashboard/contacts/[id]`, matching decision #7 — Mixing ($75/1hr) and
+Mastering ($50/2hr) are confirmed as two separate services; revision
+limits, QC ownership, and final-approval authority remain unpublished
+and unmodeled, so this is visibility only, the same read-only,
+non-enforcing approach as Crash Test history. `src/lib/square/
+mix-master.ts`'s `classifyMixMasterServiceName()` matches
+`booking_segments.service_variation_name` case-insensitively for
+"mixing" or "mastering" as a substring, same passthrough-catalog-text
+reasoning as `crash-test.ts`. Unit tests: `src/lib/square/
+mix-master.test.ts` (7/7) — classifies Mixing/Mastering names,
+case-insensitively and as a substring within a longer name, rejects an
+unrelated name/`null`/empty string, and disambiguates a name
+containing both words (picks mixing).
+
+Verified live with a new Playwright spec, `tests/e2e/mix-master.spec.ts`,
+seeding three bookings via the admin client for one throwaway
+contact — one named "Mixing Session", one "Mastering Session", one
+"Disco Sundays Crash Test" (to prove the match is selective and doesn't
+pick up a Crash Test booking) — then confirming the contact page shows
+exactly the Mixing and Mastering entries with their dates and statuses,
+not the Crash Test one, and cleaning up afterward.
+
+Run as part of a full suite re-run, this caught a real **test** bug
+(not an application bug): `crash-test.spec.ts` asserted that its own
+"other" booking's date (a Mixing Session, used to prove Crash Test
+filtering is selective) didn't appear *anywhere on the page* — true
+when Crash Test history was the only card rendering bookings, false
+now that the new Mix/Master card legitimately shows that same Mixing
+Session's date too. The suite caught this immediately (a genuine
+regression-style failure, not a flake): `crash-test.spec.ts` was fixed
+to scope its assertions to the Crash Test card specifically via a
+`.rounded-lg.border` container locator, rather than assuming it's the
+only place bookings render — a reminder that an "only place X renders"
+comment needs revisiting every time a new feature reads the same data.
+After the fix: **16/17 passed** on re-run, the one failure being the
+same pre-existing sandbox proxy MFA quirk documented above, unrelated
+to this change. A follow-up `SELECT count(*)` across `contacts`/
+`bookings`/`booking_segments`/`payments` confirmed zero rows left after
+the run.
+
+`npm run typecheck`, `npm test` (46/46, up from 39/39 — the 7 new
+`mix-master.test.ts` tests), `npm run build`, and `npm run lint` all
+pass.
 
 ## What "tested" does not mean yet
 

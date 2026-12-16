@@ -94,16 +94,18 @@ test("Crash Test history on the contact page shows only Crash-Test-named booking
 
   try {
     await page.goto(`/dashboard/contacts/${contactId}`);
-    await expect(page.getByRole("heading", { name: "Crash Test history" })).toBeVisible();
+    const crashTestCard = page.locator(".rounded-lg.border", {
+      has: page.getByRole("heading", { name: "Crash Test history" }),
+    });
+    await expect(crashTestCard).toBeVisible();
 
-    // The Crash Test history card is the only place bookings render on this
-    // page, so these assertions don't need to be scoped to the card: the
-    // Crash-Test-named booking's date shows, the Mixing Session booking's
-    // date doesn't (it was correctly filtered out), and the empty state is
-    // gone now that a matching booking exists.
-    await expect(page.getByText("1/15/2026")).toBeVisible();
-    await expect(page.getByText("2/20/2026")).toHaveCount(0);
-    await expect(page.getByText("No Crash Test booking synced")).toHaveCount(0);
+    // Scoped to this card specifically — the Mixing Session booking's date
+    // legitimately appears elsewhere on the page too, in the Mix/Master
+    // sessions card (see mix-master.spec.ts), so a page-wide assertion
+    // would be a false positive for "it leaked into Crash Test history."
+    await expect(crashTestCard.getByText("1/15/2026")).toBeVisible();
+    await expect(crashTestCard.getByText("2/20/2026")).toHaveCount(0);
+    await expect(crashTestCard.getByText("No Crash Test booking synced")).toHaveCount(0);
   } finally {
     // Clean up: deleting the bookings cascades their booking_segments.
     await admin.from("bookings").delete().eq("id", crashTestBooking.id);
