@@ -78,6 +78,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard/account/security" className="hover:underline">
             Security
           </Link>
+          <Link href="/dashboard/settings" className="hover:underline">
+            Settings
+          </Link>
           <form action={signOutAction}>
             <Button type="submit" variant="ghost" size="sm">
               Sign out

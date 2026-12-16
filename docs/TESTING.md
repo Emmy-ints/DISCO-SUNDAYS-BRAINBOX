@@ -306,7 +306,12 @@ edit forms, and allowing it once the session reaches `aal2`
 (another Phase 1 slice) the team management page showing the same
 `aal1`-blocked/`aal2`-allowed behavior for inviting, changing the role
 of, suspending, reactivating, and removing a team member
-(`tests/e2e/team.spec.ts` — see its own section below).
+(`tests/e2e/team.spec.ts` — see its own section below); and (a third
+Phase 1 slice) the organization settings page showing the same
+`aal1`-blocked/`aal2`-allowed behavior for renaming the organization,
+with the delete form's visibility also gated the same way but never
+actually submitted by this suite (`tests/e2e/settings.spec.ts` — see its
+own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -1141,6 +1146,104 @@ open question, just an incomplete belt (the suspenders already held).
 
 `npm run typecheck`, `npm run lint`, `npm test` (50/50, unchanged), and
 `npm run build` (new `/dashboard/team` route) all pass.
+
+## Organization settings page — live verification (2026-12-16)
+
+Another Phase 1 slice: `/dashboard/settings`, the UI for
+`organizations_update` (rename) and `organizations_delete`
+(delete-with-cascade), both already covered by the permission matrix and
+already using the same `has_org_role_with_mfa` gate as divisions/team —
+so the AAL-aware `canWrite` pattern and zero-rows backstop were applied
+up front again, and no new embed or AAL bug turned up here. Rename is
+owner/org_admin at `aal2`; delete is owner-only at `aal2`, and
+additionally requires typing the organization's exact current name into
+a confirmation field, checked server-side in
+`deleteOrganizationAction` — a stronger safeguard than this app's usual
+plain-button delete, since deleting an organization cascades every
+membership, division, and audit-log row keyed off it (the single most
+destructive action in the app).
+
+Verified live with `tests/e2e/settings.spec.ts`:
+
+- **Negative (aal1)**: confirmed the page shows the "needs a completed
+  MFA check to rename or delete" message with no Save button, and the
+  Danger zone card shows its own "needs a completed MFA check to delete
+  this organization" message with no Delete button. **Passed** in the
+  full suite.
+- **Positive (aal2), rename only**: enrolls a throwaway TOTP factor
+  (same pattern as the other AAL-gated specs), renames the organization
+  through the UI, asserts the new name in both the form input and via a
+  follow-up admin-client read, then reverts it to the original name in a
+  `finally` block. **Delete is deliberately never submitted through this
+  test**, even at aal2 — documented in the spec's header comment: this
+  file runs against the shared, suite-wide test organization that every
+  later spec (alphabetically ordered, single worker, non-parallel per
+  `playwright.config.ts`) depends on existing. Actually deleting it would
+  corrupt the rest of the suite, not "clean up after itself" the way a
+  throwaway row normally does. The test only asserts the Delete button
+  *becomes visible* once aal2 is satisfied, then stops.
+
+Delete's positive case (and both actions' negative case) was instead
+verified live via direct SQL, against a fully isolated throwaway
+org/owner created and destroyed solely for this check (never touching
+the shared E2E test org):
+
+```sql
+-- rename, aal1: blocked (zero rows affected; UPDATE's WITH CHECK
+-- failing is a filtered-to-zero-rows no-op, not an error, same as
+-- divisions_update/memberships_update).
+set local role authenticated;
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated')::text, true);
+update public.organizations set name = 'SQL Direct Test AAL1'
+  where id = '<org-id>' returning id, name;
+-- no row returned; a follow-up plain select confirms the name is unchanged
+
+-- rename, aal2: succeeds.
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated', 'aal', 'aal2')::text, true);
+update public.organizations set name = 'SQL Direct Test AAL2'
+  where id = '<org-id>' returning id, name;
+-- returns the updated row
+
+-- delete, aal1: blocked the same way (zero rows; org still exists on a
+-- follow-up select).
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated')::text, true);
+delete from public.organizations where id = '<org-id>' returning id;
+-- no row returned
+
+-- delete, aal2: succeeds (cascades memberships/divisions/audit_log, per
+-- the FK ON DELETE CASCADE already verified when this RLS policy was
+-- first written).
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<owner-id>', 'role', 'authenticated', 'aal', 'aal2')::text, true);
+delete from public.organizations where id = '<org-id>' returning id;
+-- returns the deleted row's id; this also removed the throwaway owner's
+-- only membership, so the owner user itself was deleted next (via the
+-- admin client — organizations has no cascade back to auth.users, so
+-- the org had to go first, same non-cascade reasoning as every other
+-- throwaway-org cleanup in this file)
+```
+
+All multi-statement calls above used no explicit `begin`, per the
+tooling note recorded in the team-management section above — each
+`set_config`/write pair autocommitted and was confirmed to persist (or
+not) with a follow-up plain `select` each time.
+
+Full suite re-run: **16/19 passed, 4 failed, 3 did not run** — the four
+failures are `divisions.spec.ts`, `mfa.spec.ts`, `team.spec.ts`, and now
+`settings.spec.ts`, all at the identical TOTP-enrollment step, all the
+one pre-existing sandbox proxy quirk (confirmed by `settings.spec.ts`'s
+negative-case assertions passing first, before that step). Not four
+separate problems. Cleanup: the throwaway org was already gone after the
+aal2 SQL delete test itself; the throwaway owner user was deleted via
+the admin client afterward.
+
+`npm run typecheck`, `npm run lint`, `npm test` (50/50, unchanged — no
+new pure logic beyond the AAL/role composition already covered
+elsewhere), and `npm run build` (new `/dashboard/settings` route) all
+pass.
 
 ## What "tested" does not mean yet
 

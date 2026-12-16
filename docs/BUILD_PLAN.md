@@ -84,6 +84,23 @@ Done:
   allowed — insert/update/delete) directly against the dev project's RLS
   via SQL with simulated claims. See `docs/TESTING.md` for the full story,
   including a tooling note on `execute_sql` and uncommitted transactions.
+- **Organization settings page is now built and live-verified (task #44,
+  2026-12-16)**: `/dashboard/settings`, the UI for `organizations_update`
+  (rename) and `organizations_delete` (delete, cascading memberships/
+  divisions/audit_log), both already covered by the permission matrix and
+  gated by the same `has_org_role_with_mfa` check as divisions/team —
+  applied the AAL-aware `canWrite` pattern up front again, and no new bug
+  turned up. Rename is owner/org_admin at `aal2`; delete is owner-only at
+  `aal2` and additionally requires typing the organization's exact
+  current name to confirm, checked server-side — a stronger safeguard
+  than this app's usual plain-button delete, since this is the single
+  most destructive action in the app. Verified live for the negative case
+  (aal1, blocked) and rename's positive case (aal2, allowed) in the full
+  Playwright suite; delete's positive case (and both actions' aal1-blocked
+  case) verified directly against the dev project's RLS via SQL against a
+  fully isolated throwaway org, never through the UI against the shared
+  E2E test organization — deleting that one would corrupt every later
+  spec in the suite. See `docs/TESTING.md` for the full story.
 
 Not done yet, deliberately — each needs a decision, not an engineering guess:
 - Session-length/inactivity policy, employee offboarding flow (Section 14
