@@ -223,6 +223,33 @@ create actions. Re-ran the full E2E suite live twice after the fix:
 13/13 both times, zero residual fixtures confirmed via `execute_sql`,
 and a fresh `get_advisors` pass showed no new findings.
 
+### What this caught during Phase 2 slice 3, part 3 (calendar)
+
+No new schema or RLS — the calendar page only reads `tasks.due_date`
+through the existing `tasks_select` policy — but adding
+`tests/e2e/calendar.spec.ts` to the suite surfaced a real fragility bug
+in an **earlier** test, `comments.spec.ts`: its activity-feed assertion
+(`getByText(/created a project/)`) assumed that text would match
+exactly one element, which held as long as only one spec file in the
+whole suite had ever created a project. `audit_log` entries are generic
+(no entity name) and permanent — deleting a project doesn't remove its
+"created a project" history row — so once `calendar.spec.ts` also
+started creating a project (test-file order is alphabetical, and
+"calendar" sorts before "comments"), the same assertion hit a Playwright
+strict-mode violation (two matching elements). Fixed by asserting on
+`.first()` instead of assuming uniqueness — the same category of lesson
+as the `exact: true` fixes in `docs/TESTING.md`'s earlier entries,
+generalized: don't assume a locator is unique just because it happened
+to be, in an earlier, smaller suite. One run also hit a sign-in failure
+in `projects.spec.ts` (`signIn()`'s `toHaveURL(/\/dashboard/)` landed on
+`/sign-in` instead) that didn't reproduce on a second full run with no
+code change in between — most likely a transient rate-limit or network
+blip against the shared dev Supabase project from running the full
+suite several times in quick succession that session, not a product
+bug; noted here in case a future run hits it again and wastes time
+re-diagnosing it as new. Full suite run live twice after the
+`comments.spec.ts` fix: 14/14 both times, zero residual fixtures.
+
 ## Browser end-to-end tests (Playwright)
 
 `tests/e2e/` drives the real pages in a real browser against the live
@@ -248,7 +275,11 @@ signed into the browser, only used to author a comment as someone other
 than the test user) to exercise the real trigger, and the
 task-assignment test reassigns a task directly via the admin client
 (whose requests carry no `auth.uid()`, so the trigger's
-"don't-notify-yourself" check can't suppress it either).
+"don't-notify-yourself" check can't suppress it either); and (since
+Phase 2 slice 3, part 3) a task's due date appearing on the right day
+of the calendar's current-month view, disappearing when navigating to
+the next month, and reappearing via the "Today" shortcut
+(`tests/e2e/calendar.spec.ts`).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and

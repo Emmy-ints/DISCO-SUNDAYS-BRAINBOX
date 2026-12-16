@@ -104,6 +104,13 @@ default, configurable per organization from Account Security. Reads and
 sign-in are never gated by this. See `docs/MFA.md` for the full design and
 why this default was chosen.
 
+## Calendar (Phase 2 slice 3, part 3)
+
+No new table or policy. `/dashboard/calendar` reads `tasks.due_date`
+through the existing `tasks_select` RLS policy (every role except
+`client` — see "Projects + tasks" above), so a `client` sees an empty
+calendar, same as the projects/tasks list pages.
+
 ## Open for later phases
 
 - Fine-grained scoping once division-specific tables exist (e.g. a

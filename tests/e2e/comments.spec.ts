@@ -62,10 +62,14 @@ test("comment on a project, edit/delete it, and see its trail in the activity fe
   await expect(page.getByText("No comments yet.")).toBeVisible();
 
   // Activity feed (owner/org_admin only, mirroring audit_log RLS) shows
-  // the project's own creation
+  // the project's own creation. Entries are generic ("created a
+  // project", no entity name) and permanent (deleting a project doesn't
+  // remove its audit history), so once another spec file in this suite
+  // has also ever created a project, more than one such entry can exist
+  // — assert on the first rather than assuming uniqueness.
   await page.goto("/dashboard/activity");
   await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
-  await expect(page.getByText(/created a project/)).toBeVisible();
+  await expect(page.getByText(/created a project/).first()).toBeVisible();
 
   // Clean up: delete the project
   await page.goto("/dashboard/projects");

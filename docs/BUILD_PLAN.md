@@ -82,8 +82,21 @@ mark-all-read, an unread-count badge in the dashboard nav, and a
 browser E2E test (`tests/e2e/notifications.spec.ts`). Also found & fixed
 a real bug this surfaced: `created_by` was never set when creating a
 contact/project/task, so "someone commented on your entity"
-notifications could never fire — see `docs/TESTING.md`. Next: a
-calendar view, the last piece of this slice.
+notifications could never fire — see `docs/TESTING.md`.
+
+Slice 3, part 3 (calendar view) **done**: a month-grid view of
+`tasks.due_date`, reusing the existing `tasks_select` RLS (no new
+schema or policy), with previous/next/today navigation and a browser
+E2E test (`tests/e2e/calendar.spec.ts`).
+
+**Phase 2 ("shared work foundation") is now complete**: CRM contacts,
+projects/tasks, comments, the activity feed, in-app notifications, and
+a calendar view, all schema/RLS-verified live and browser-E2E-tested.
+Phase 3 onward is **blocked** on the business decisions tracked in
+`docs/DECISIONS_NEEDED.md` (studio/membership rules, artist development
+eligibility, radio/Airtime Pro access, financial system of record, and
+the rest) — there is no more default-and-build-anyway work left to do
+without guessing confirmed business policy.
 
 ## Phase 3 — studio operating workflows (blocked)
 
