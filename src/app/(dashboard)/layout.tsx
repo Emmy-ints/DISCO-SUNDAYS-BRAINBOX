@@ -61,6 +61,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard/webhook-events" className="hover:underline">
             Webhook events
           </Link>
+          <Link href="/dashboard/divisions" className="hover:underline">
+            Divisions
+          </Link>
           <Link href="/dashboard/notifications" className="hover:underline">
             Notifications
             {unreadNotifications > 0 ? (

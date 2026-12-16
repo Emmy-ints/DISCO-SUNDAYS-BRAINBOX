@@ -39,6 +39,27 @@ Done:
   and right-code verify, sign-in challenge, recovery-code redemption and
   reuse-rejection) run live end-to-end and passing — see
   `docs/TESTING.md`.
+- **Divisions management page is now built and live-verified
+  (task #42, 2026-12-16)**: `/dashboard/divisions`, the first UI over
+  the `divisions` table seeded at org creation — any org member can view
+  the six divisions, owner/org_admin can rename or toggle them. Building
+  it surfaced a real bug, caught before shipping: `divisions_update` RLS
+  requires the session to be at `aal2` for a role in the org's
+  `mfa_required_roles` (the MFA feature's own policy, already correct
+  and already live-RLS-verified at the database layer — the gap was
+  this page's first draft never checking for it), and the first version
+  gated its forms on role alone, so an owner/org_admin at `aal1` saw
+  Save/Disable buttons that silently did nothing (RLS matches zero rows,
+  no error). Fixed by having the page also read the session's AAL and
+  hide the write forms with a clear "needs a completed MFA check"
+  message when blocked, plus a server-action-level zero-rows check as a
+  backstop. Verified live for both the negative case (aal1, blocked —
+  passed in the full Playwright suite) and the positive case (aal2,
+  allowed — verified directly against the dev project's RLS via SQL
+  with a simulated aal2 claim, since the UI leg of that case hits the
+  same pre-existing sandbox MFA proxy quirk as `mfa.spec.ts`). See
+  `docs/TESTING.md` for the full story and `docs/FEATURE_REGISTER.md`
+  for the row.
 
 Not done yet, deliberately — each needs a decision, not an engineering guess:
 - Session-length/inactivity policy, employee offboarding flow (Section 14

@@ -299,7 +299,10 @@ payment's contact and formatted amount (`tests/e2e/payments.spec.ts`
 — see its own section below); and (since Phase 3's sixth slice) the
 webhook events debugging view showing a processed event and an errored
 event with its processing error text (`tests/e2e/webhook-events.spec.ts`
-— see its own section below).
+— see its own section below); and (a Phase 1 slice) the divisions
+management page blocking a write at `aal1` with a clear message and no
+edit forms, and allowing it once the session reaches `aal2`
+(`tests/e2e/divisions.spec.ts` — see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -916,6 +919,108 @@ measuring anything real.) A follow-up `SELECT count(*)` on
 new pure logic to unit-test, same as `/dashboard/bookings`), `npm run
 build` (new `/dashboard/webhook-events` route appears in the route
 list), and `npm run lint` all pass.
+
+## Divisions management page — live verification, and a real bug this found (2026-12-16)
+
+A Phase 1 slice, not Phase 3: `/dashboard/divisions`, the first UI over
+the existing `divisions` table (seeded at org creation — decision #1).
+Any org member can view the org's six divisions (`divisions_select`
+RLS); `owner`/`org_admin` can rename or toggle them.
+
+**Building this surfaced a real bug, caught before shipping, not in the
+RLS/migration layer (which was already correct and already live-RLS-
+verified — see "RLS verification" above and `docs/MFA.md`) but in this
+page's own first draft.** `divisions_update` RLS checks
+`has_org_role_with_mfa`, not plain `has_org_role`
+(`supabase/migrations/20261215100000_mfa.sql`): for a role in the org's
+`mfa_required_roles` (owner/org_admin by default), the write additionally
+requires the session to be at `aal2`. Nothing in the app had ever
+actually exercised that gate from a live UI before — the MFA migration's
+own live-RLS-verification tested it directly against the database, not
+through a page. The first draft of this page gated its Save/Disable
+forms on `canManageOrg` (role only) and called
+`supabase.from("divisions").update(...)` without checking the result
+rows. Running the real Playwright flow (an owner/org_admin at `aal1`,
+clicking Save) showed the bug concretely: the request returned
+`{ error: null, data: [] }` — RLS silently matched **zero rows**, no
+PostgREST error — and the page re-rendered as if nothing had happened,
+with no explanation. Confirmed with a standalone reproduction script
+(sign up a throwaway user, create an org, attempt the same update
+directly via `@supabase/supabase-js` with a real session, outside
+Next.js entirely) that this was a database/RLS-level behavior, not a
+framework or Server Action quirk; confirmed further with direct SQL
+against the dev project, simulating the request's JWT claims
+(`set_config('request.jwt.claims', ...)`): `has_org_role_with_mfa`
+returns `true` once the simulated claims include `"aal": "aal2"` and the
+`UPDATE ... RETURNING` succeeds, but returns zero rows with the same
+claims minus `aal2`. **Fix**: the page now also reads
+`supabase.auth.mfa.getAuthenticatorAssuranceLevel()` server-side and
+computes `canWrite = canManageRole && (!mfaRequiredForRole || aal2)`,
+mirroring `has_org_role_with_mfa` exactly; when blocked, it shows a
+read-only list with an explicit message and a link to the Security page,
+instead of forms that silently no-op. The server actions also now check
+for zero affected rows and throw a clear error (defense in depth, in
+case the page's own detection is ever stale) instead of treating
+`error: null` as success.
+
+Verified live with a new Playwright spec, `tests/e2e/divisions.spec.ts`,
+testing **both** the negative and the positive case for real, per the
+project's standing rule:
+
+- **Negative (aal1, no MFA factor)** — the shared E2E test user's
+  natural state at this point in the suite (this spec runs before
+  `mfa.spec.ts`, alphabetically): confirmed the page shows the "needs a
+  completed MFA check" message and renders no Save/Disable/Enable
+  buttons at all, only a read-only list. This ran and **passed** in the
+  full suite.
+- **Positive (aal2)**: the test enrolls and verifies a throwaway TOTP
+  factor itself (reusing `tests/e2e/totp.ts`, the same RFC 6238
+  generator `mfa.spec.ts` uses) to reach `aal2` in the same browser
+  session, then confirms the rename and toggle actually persist (checked
+  both in the DOM and, for a real confirmation independent of React's
+  uncontrolled-input display, via a follow-up admin-client read of the
+  row), then reverts the division and removes the factor again so the
+  shared user is back to "no factor enrolled" for `mfa.spec.ts`'s own
+  first test. **This leg hits the same pre-existing, sandbox-only proxy
+  quirk already documented above for `mfa.spec.ts`'s enrollment test**
+  (the proxy's host-wide credential injection clobbers the browser's
+  real Authorization header on GoTrue's `/auth/v1/factors` endpoint) — so
+  in this sandbox specifically, enrollment itself fails before the
+  positive-case assertions run. This is not a new failure mode; it is the
+  same documented one, now also hit by a second spec.
+
+Because the sandbox blocks the UI leg of the positive case, it was
+instead verified live, directly against the dev project's real RLS, via
+SQL with a simulated session (not assumed from reading the policy):
+
+```sql
+set local role authenticated;
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<user-id>', 'role', 'authenticated', 'aal', 'aal2')::text, true);
+update public.divisions set name = 'SQL Direct Test AAL2'
+  where id = '<division-id>' returning id, name, organization_id;
+-- returns the updated row: the write succeeds once the claims include aal2,
+-- against the same throwaway user/org/division the zero-rows bug was first
+-- reproduced with (same ids, same policy, only the aal claim changed).
+```
+
+Full suite re-run: **16/18 passed** (excluding the 3 tests later in
+`mfa.spec.ts`'s `describe.serial` block that don't run once its own
+enrollment test fails first). The two failures are both the one
+pre-existing sandbox proxy quirk, not two separate problems. A follow-up
+check confirmed no `divisions` row was left renamed, and the throwaway
+reproduction user/org used for the SQL-level verification was deleted
+(`organizations` has no cascade from `auth.users`, so the org had to be
+deleted explicitly before the user — unlike the suite's own
+`global-teardown.ts`, which already does this correctly for the shared
+test user).
+
+`npm run typecheck`, `npm test` (50/50, unchanged — no new pure logic;
+the AAL/role check is a few lines of boolean composition read directly
+off the RLS function, not given its own unit, since it has no inputs
+worth unit-testing beyond what the live SQL and Playwright runs above
+already covered), `npm run build` (new `/dashboard/divisions` route), and
+`npm run lint` all pass.
 
 ## What "tested" does not mean yet
 
