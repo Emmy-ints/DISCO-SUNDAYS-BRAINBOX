@@ -290,7 +290,10 @@ same admin-client-seeding reason (`tests/e2e/members.spec.ts` — see its
 own section below); and (since Phase 3's third slice) the contact
 page's Mix/Master sessions list showing Mixing and Mastering bookings
 and excluding a Crash Test booking, same reason
-(`tests/e2e/mix-master.spec.ts` — see its own section below).
+(`tests/e2e/mix-master.spec.ts` — see its own section below); and
+(since Phase 3's fourth slice) the org-wide bookings list showing a
+synced booking's contact, location, and service
+(`tests/e2e/bookings.spec.ts` — see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -783,6 +786,43 @@ the run.
 `npm run typecheck`, `npm test` (46/46, up from 39/39 — the 7 new
 `mix-master.test.ts` tests), `npm run build`, and `npm run lint` all
 pass.
+
+## Org-wide bookings list — live verification (2026-12-16)
+
+The fourth Phase 3 feature: `/dashboard/bookings`, a plain operational
+list of the 200 most recent synced bookings org-wide — unlike the
+Crash Test/Mix-Master cards (scoped to one contact), this is the first
+Phase 3 view that isn't scoped to a single entity. Square remains the
+system of record for actually taking bookings (decision #13); this
+page is read-only visibility, not a booking UI. No new schema/RLS —
+gated by `canReadWriteContacts`, which happens to match
+`bookings_select`/`square_locations_select` exactly today (flagged in
+the page's own comment as a coincidence of today's defaults, not a
+rule the two must always agree, in case either changes independently
+later). `square_locations.square_location_id` is Square's own id, a
+soft reference like `bookings.contact_id`, so the location name is
+joined in application code via a second query, not a PostgREST embed.
+
+Verified live with a new Playwright spec, `tests/e2e/bookings.spec.ts`,
+seeding one throwaway contact, one `square_locations` row, and one
+booking with a `booking_segments` row via the admin client (these
+tables have no insert policy for `authenticated` users), then
+confirming `/dashboard/bookings` shows the booking with a link to its
+contact, the location's name, and the service name — then cleaning up
+all three.
+
+Ran as part of a full suite re-run, inserted alphabetically before
+`calendar.spec.ts` (right after `auth-flow.spec.ts`, since the org
+needs to exist first): **17/18 passed**, including this new spec. The
+one failure is the same pre-existing sandbox proxy MFA quirk described
+above, unrelated to this change. A follow-up `SELECT count(*)` across
+`contacts`/`bookings`/`booking_segments`/`square_locations` confirmed
+zero rows left after the run.
+
+`npm run typecheck`, `npm run build` (new `/dashboard/bookings` route
+appears in the route list), and `npm run lint` all pass. No new pure
+logic to unit-test — this page is a straightforward read-and-render,
+unlike the Crash Test/membership/mix-master classifiers.
 
 ## What "tested" does not mean yet
 

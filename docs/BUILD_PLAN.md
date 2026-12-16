@@ -237,12 +237,26 @@ infrastructure only**:
   specifically. 16/17 passing after the fix (the one failure is the
   same pre-existing sandbox proxy quirk, unrelated). Unit tests 7/7.
 
+- **Org-wide bookings list is now built and live-verified (task #39,
+  2026-12-16)**: `/dashboard/bookings` lists the 200 most recent synced
+  bookings org-wide (not scoped to one contact, unlike the Crash
+  Test/Mix-Master cards), each with its contact, Square location name,
+  and service(s) — a plain operational view, not a booking UI (Square
+  remains the system of record per decision #13). No new schema/RLS —
+  gated by `canReadWriteContacts`, which happens to match
+  `bookings_select`/`square_locations_select` exactly today. Verified
+  live with `tests/e2e/bookings.spec.ts` seeding a booking, a location,
+  and a service via the admin client. Full suite re-run: 17/18 passing
+  (same pre-existing sandbox proxy MFA quirk, unrelated).
+
 **Still blocked** on: Crash Test booking enforcement itself (the
 business rule — one per artist, ever — is confirmed; only how to
 enforce it against Square's booking API is open, and a history view now
-exists for staff in the meantime), and mix/master revision limits/QC/
+exists for staff in the meantime), mix/master revision limits/QC/
 approval authority (visibility into booked sessions now exists; the
-policy itself remains undecided) — none of these should be guessed.
+policy itself remains undecided), and actually taking/managing bookings
+in this app (by design — Square stays the system of record) — none of
+these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 
