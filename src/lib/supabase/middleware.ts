@@ -1,7 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/reset-password", "/auth/callback"];
+const PUBLIC_PATHS = [
+  "/sign-in",
+  "/sign-up",
+  "/reset-password",
+  "/auth/callback",
+  // Square's servers call this with no browser session at all — its own
+  // HMAC signature check (src/app/api/webhooks/square/route.ts) is this
+  // endpoint's real access boundary, the same way RLS is for everything
+  // else this middleware redirects around.
+  "/api/webhooks/square",
+];
 
 /**
  * Refreshes the Supabase auth session on every request and redirects signed

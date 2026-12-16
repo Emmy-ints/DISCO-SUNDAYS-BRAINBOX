@@ -147,11 +147,29 @@ infrastructure only**:
   not built yet: a services/catalog taxonomy, automatic division
   resolution, or a pre-webhook backfill job — see the migration's
   header comment.
-- **Still not built**: the webhook receiver itself (Next.js API route +
-  signature verification — task #35), and the Vercel-side environment
-  wiring (app pointed at the production project, a Square outbound
-  credential for the deployed app, the webhook signing secret) that
-  needs the owner's direct action in the Vercel dashboard.
+- **Webhook receiver is now built and live-verified** (task #35):
+  `src/app/api/webhooks/square/route.ts`, `src/lib/square/signature.ts`
+  (raw-body HMAC-SHA256 verification per Square's Webhooks Notifications
+  v2 scheme, fails closed if its env vars are missing), and
+  `src/lib/square/sync.ts` (zod-validated envelope, upserts
+  customers/bookings/payments, replaces `booking_segments` wholesale on
+  each booking sync, dedupes redelivered events via
+  `square_webhook_events.square_event_id`'s unique constraint). Which
+  organization an event belongs to is resolved from a new env var,
+  `DISCO_SQUARE_ORGANIZATION_ID` — unset events are still stored
+  unprocessed, never dropped. Live-verified end-to-end on dev with a
+  throwaway org and a real running dev server, including a real bug
+  found and fixed along the way: the app's auth middleware was
+  redirecting Square's unauthenticated POSTs to the sign-in page before
+  they reached the route — fixed by adding the route to `PUBLIC_PATHS`
+  in `src/lib/supabase/middleware.ts`. See `docs/TESTING.md` and the new
+  `docs/SQUARE_INTEGRATION.md` for the full design and known gaps.
+- **Still not built**: the Vercel-side environment wiring (app pointed
+  at the production project, a Square outbound credential for the
+  deployed app, and the webhook signing key/notification
+  URL/`DISCO_SQUARE_ORGANIZATION_ID` set as real Vercel env vars) and
+  configuring the actual webhook subscription in Square's Developer
+  Dashboard — both need the owner's direct action.
 
 **Still blocked** on: Crash Test booking rules, mix/master revision
 limits/QC/approval authority, and the exact bookings/payments data

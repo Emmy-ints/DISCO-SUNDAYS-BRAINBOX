@@ -535,11 +535,93 @@ row, five `auth.users` + memberships covering `staff`, `finance`,
   (`disco-os-production`) after dev verification, confirming schema
   parity (18 tables, all RLS-enabled) between the two projects.
 
+## Square webhook receiver — live end-to-end verification (2026-12-16)
+
+Unlike the schema/RLS verification above, the webhook receiver
+(`src/app/api/webhooks/square/route.ts`, `src/lib/square/signature.ts`,
+`src/lib/square/sync.ts`) was verified by actually running it: a real
+Next.js dev server was started against the real dev Supabase project
+(`ombmewirkwqssvfjehxe`), and a throwaway Node script computed genuine
+HMAC-SHA256 signatures and POSTed real HTTP requests to it via `fetch`
+— not a unit test standing in for the HTTP path. A throwaway
+organization (`square-webhook-verify-co-throwaway`) was created via SQL
+for this.
+
+Unit tests first: `src/lib/square/signature.test.ts` (7/7) covers
+correct signature, tampered body, wrong key, wrong notification URL,
+missing header, non-base64 header, and wrong-length base64 header —
+all handled without throwing. `src/lib/square/sync.test.ts` (5/5)
+covers `deriveSquareCustomerDisplayName`'s fallback order (given+family
+name → company name → email → Square customer id).
+
+Live, 10-case sequence against the running route:
+
+1. **No `DISCO_SQUARE_ORGANIZATION_ID` configured**: a correctly signed
+   `customer.created` event → `200 {"ok":true,"stored_unprocessed":true}`;
+   confirmed via SQL the event was stored with `organization_id: null`
+   and `processing_error: "DISCO_SQUARE_ORGANIZATION_ID is not
+   configured"` — never silently dropped.
+2. **Bad signature** → `401 {"error":"invalid signature"}`.
+3. **Malformed envelope** (schema-invalid JSON, e.g. missing `data.id`)
+   → `400 {"error":"unrecognized payload shape"}`.
+4. **Signed with the wrong key** → `401 {"error":"invalid signature"}`.
+5. Restarted the dev server with `DISCO_SQUARE_ORGANIZATION_ID` set to
+   the throwaway org's id, then:
+6. **`customer.created`** (given_name "Jordan", family_name "Rivers") →
+   `200 {"ok":true}`; confirmed a new `contacts` row with
+   `display_name: "Jordan Rivers"`, `source: "square_sync"`,
+   `square_customer_id` set.
+7. **`booking.created`** (2 appointment segments) → `200 {"ok":true}`;
+   confirmed the `bookings` row's `contact_id` correctly resolved to the
+   Jordan Rivers contact via `square_customer_id`, and both
+   `booking_segments` rows present with `organization_id` correctly
+   denormalized by the existing trigger.
+8. **`payment.created`** (`amount_money: {amount:7500, currency:"USD"}`)
+   → `200 {"ok":true}`; confirmed the `payments` row with
+   `amount_cents: 7500`, `currency: "USD"`, and `contact_id` resolved to
+   the same contact.
+9. **`booking.updated`** on the same booking, segments reduced from 2
+   to 1 → `200 {"ok":true}`; confirmed the booking's `status` updated
+   and segment count went from 2 to exactly 1 (not 3) — confirming
+   delete-then-reinsert, not append.
+10. **Duplicate delivery**: resent the exact same payment event
+    (simulating Square's at-least-once redelivery) →
+    `200 {"ok":true,"duplicate":true}`; confirmed via SQL exactly one
+    row still exists for that `square_event_id` and it remains marked
+    `processed_at` from the original processing — confirming the
+    `square_event_id` unique constraint prevents double-processing.
+
+A real bug was found and fixed during this sequence, not before it:
+the first live request returned HTTP 200 but with the sign-in page's
+HTML instead of JSON — the app's auth middleware (`updateSession` in
+`src/lib/supabase/middleware.ts`) was redirecting the unauthenticated
+webhook POST to `/sign-in` because the route wasn't in its
+`PUBLIC_PATHS` allowlist. Fixed by adding
+`"/api/webhooks/square"` to that list, since the route's own HMAC
+signature check is its real access boundary, the same way RLS is for
+everything else that middleware redirects around. After the fix, the
+dev server picked up the change and the same request correctly reached
+the route handler.
+
+After the sequence: `pkill` confirmed no dev server process remained
+running, and the throwaway organization, its cascaded
+contact/booking/segments/payment rows, and all `square_webhook_events`
+rows created during this verification were deleted; a follow-up
+`SELECT count(*)` across all five confirmed zero residue.
+
+`npm run typecheck`, `npm run build` (new `/api/webhooks/square` route
+appears in the route list), `npm test` (24/24, up from 12/12 — the 7
+signature tests + 5 display-name tests above), and `npm run lint` all
+pass.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per
 `docs/DECISIONS_NEEDED.md` and `docs/BUILD_PLAN.md` — nothing to test
-there until policy exists to test against. The Square sync tables above
-have no data in them yet and no webhook receiver to populate them
-(task #35, not yet built) — the verification above covers the schema
-and RLS only, not an end-to-end sync from a real Square event.
+there until policy exists to test against. The Square webhook receiver
+above has only been exercised against a throwaway org on the dev
+project with hand-crafted payloads — it has not yet received a real
+webhook from Square's own servers, which needs a public URL, a real
+webhook subscription configured in Square's Developer Dashboard, and
+the Vercel-side environment variables set (see `docs/SQUARE_INTEGRATION.md`
+and `docs/DECISIONS_NEEDED.md` decision #26).
