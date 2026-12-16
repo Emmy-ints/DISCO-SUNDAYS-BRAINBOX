@@ -13,7 +13,7 @@ mirrored in `supabase/migrations/` and re-verified per `docs/TESTING.md`.
 | `org_admin`             | Can manage memberships and divisions, **except** cannot grant or already-hold the `owner` role (prevents an admin self-escalating to owner). Cannot delete the organization. |
 | `division_manager`      | Can read their organization's data (members, divisions). No division-specific tables exist yet to scope further. |
 | `staff`                 | Can read their organization's data. Cannot manage memberships or divisions.        |
-| `finance`               | Same as `staff` today — no financial tables exist yet to grant scoped access to.    |
+| `finance`               | Same as `staff` for most tables; additionally the only non-admin role that can read `payments` (Square sync) — see "Square sync" below.    |
 | `contractor`            | Default: same internal-work access as `staff` (contacts/projects/tasks/comments read-write). Not confirmed business policy — see decision #2. |
 | `client`                | Same as `staff` today — no client-portal sharing model exists yet; a client should **not** be given this role in a real organization until that model is built. |
 | `artist`                | Default: same (no internal-work) access as `client`. Not confirmed business policy — see decision #2. |
@@ -105,6 +105,36 @@ new comment on something you created) — no role, including `owner`, can
 insert one directly. Which events trigger a notification is a default,
 not confirmed business policy — see decision #24 in
 `docs/DECISIONS_NEEDED.md`.
+
+## Square sync (decision #26)
+
+Since `supabase/migrations/20261221090000_square_sync.sql`. These tables
+are a read-only mirror of Square data (customers linked via
+`contacts.square_customer_id`, plus `square_locations`, `bookings`,
+`booking_segments`, `payments`, and the raw `square_webhook_events` log)
+— Square itself remains the system of record. **No role can insert,
+update, or delete any of these tables through the API, including
+`owner`** — only the webhook receiver's service-role client can write
+them, so what the app shows is always exactly what the last-processed
+Square webhook said.
+
+| Role | `square_locations` / `bookings` / `booking_segments` | `payments` | `square_webhook_events` |
+| --- | --- | --- | --- |
+| `owner`, `org_admin` | Read | Read | Read |
+| `division_manager`, `staff`, `contractor` | Read | No access | No access |
+| `finance` | Read | Read | No access |
+| `client`, `artist` | No access | No access | No access |
+
+`payments` is scoped narrower than scheduling data (`owner`/`org_admin`/
+`finance` only, excluding `division_manager`/`staff`/`contractor`) because
+it carries real dollar amounts — the same tighter-for-sensitive-data
+pattern as `contacts_delete`/`projects_delete` elsewhere in this matrix.
+`square_webhook_events` (the raw delivery log, which can carry more
+payload detail than the modeled columns) is `owner`/`org_admin` only, as
+a debugging surface rather than a routine read. All of this is a
+default, not confirmed business policy — see decision #26 in
+`docs/DECISIONS_NEEDED.md`. Live-RLS-verified with throwaway fixtures —
+see `docs/TESTING.md`.
 
 ## Enforcement
 

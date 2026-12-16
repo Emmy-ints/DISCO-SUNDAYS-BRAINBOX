@@ -134,10 +134,23 @@ infrastructure only**:
   owner: integrating Square (first), then Shopify and social media,
   into the CRM via webhooks — tracked as decision #26. Square stays
   the system of record for bookings/payments; DISCO OS models them
-  internally for CRM tracking. **Still not built**: the bookings/
-  payments schema, the webhook receiver + signature verification, and
-  the Vercel-side environment wiring (app pointed at the production
-  project, Square outbound credential, webhook signing secret) that
+  internally for CRM tracking.
+- **Square sync schema is now built and verified** (`supabase/migrations/
+  20261221090000_square_sync.sql`): `contacts.square_customer_id`,
+  `square_locations`, `bookings`, `booking_segments`, `payments`,
+  `square_webhook_events`. Read-only from the API for every role,
+  including `owner` — only the (not-yet-built) webhook receiver's
+  service-role client can write these tables, so the mirror is always
+  exactly what the last-processed webhook said. Live-RLS-verified on
+  dev with throwaway fixtures and applied identically to production —
+  see `docs/TESTING.md` and `docs/PERMISSION_MATRIX.md`. Deliberately
+  not built yet: a services/catalog taxonomy, automatic division
+  resolution, or a pre-webhook backfill job — see the migration's
+  header comment.
+- **Still not built**: the webhook receiver itself (Next.js API route +
+  signature verification — task #35), and the Vercel-side environment
+  wiring (app pointed at the production project, a Square outbound
+  credential for the deployed app, the webhook signing secret) that
   needs the owner's direct action in the Vercel dashboard.
 
 **Still blocked** on: Crash Test booking rules, mix/master revision

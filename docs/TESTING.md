@@ -478,8 +478,68 @@ no-op):
   (`canReadWriteContacts(["artist", "staff"])` → `true`); `npm test`:
   12/12 passing.
 
+## Square sync schema (decision #26) — live RLS verification
+
+Since `supabase/migrations/20261221090000_square_sync.sql`: five new
+tables (`square_locations`, `bookings`, `booking_segments`, `payments`,
+`square_webhook_events`) plus `contacts.square_customer_id`. These tables
+are written only by the (not-yet-built) webhook receiver's service-role
+client — no role has an insert/update/delete policy — so the live
+verification focused on three things not already covered by an
+existing, identically-shaped policy: the two narrower-than-usual select
+splits (`payments`, `square_webhook_events`), that writes are genuinely
+blocked for every in-app role, and the new data-integrity constraints.
+Verified live against the dev Supabase project with throwaway fixtures
+(one org, one contact/location/booking/segment/payment/webhook-event
+row, five `auth.users` + memberships covering `staff`, `finance`,
+`client`, `org_admin`, `artist`):
+
+- **Select, by role**: `staff` → sees bookings/segments/locations, **not**
+  payments or webhook events. `finance` → sees bookings/locations
+  **and** payments, **not** webhook events. `org_admin` → sees
+  everything. `client` and `artist` → see nothing across all five
+  tables. This confirms the two narrower role lists (`payments`:
+  owner/org_admin/finance; `square_webhook_events`: owner/org_admin
+  only) actually exclude who they're supposed to, not just who the
+  broader `bookings` list excludes.
+- **Insert denial**: `org_admin` (the most-privileged in-app role for
+  `bookings`) attempting a direct `insert into bookings` was **rejected**
+  by RLS (`42501`); `finance` (the most-privileged in-app role for
+  `payments`) attempting a direct `insert into payments` was likewise
+  **rejected**. Confirms these tables really are read-only from the API
+  for every role, including owner/org_admin — only the service-role
+  sync handler (not subject to RLS) can write them.
+- **`contacts_square_customer_id_key` partial unique index**: inserting
+  a second contact in the same org with an already-used
+  `square_customer_id` was **rejected** (`23505`), confirming one Square
+  customer can't be linked to two different internal contacts.
+- **`booking_segments` org denormalization trigger**: inserting a segment
+  with only `booking_id` set correctly populated `organization_id` from
+  the parent booking (same pattern as `contact_methods`), confirming RLS
+  on `booking_segments` can check `organization_id` directly without a
+  join.
+- All fixtures (1 organization, 5 throwaway `auth.users` rows, their
+  memberships, 1 contact, 1 location, 1 booking, 1 segment, 1 payment, 1
+  webhook event) were deleted immediately after (cascade from the
+  organization delete); a follow-up `SELECT count(*)` confirmed zero
+  residue.
+- `get_advisors` (security) run on both the dev and production Supabase
+  projects after applying the migration to each: the only new findings
+  are `audit_booking_change`/`audit_payment_change` appearing in the
+  same pre-existing "SECURITY DEFINER callable by anon/authenticated"
+  category as every other `audit_*_change` trigger function already
+  there — not a new category of risk.
+- `npm run build`, `npm test` (12/12), and `npm run lint` all pass after
+  regenerating `src/lib/supabase/types.ts` for the five new tables.
+- Applied identically to the production Supabase project
+  (`disco-os-production`) after dev verification, confirming schema
+  parity (18 tables, all RLS-enabled) between the two projects.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per
 `docs/DECISIONS_NEEDED.md` and `docs/BUILD_PLAN.md` — nothing to test
-there until policy exists to test against.
+there until policy exists to test against. The Square sync tables above
+have no data in them yet and no webhook receiver to populate them
+(task #35, not yet built) — the verification above covers the schema
+and RLS only, not an end-to-end sync from a real Square event.

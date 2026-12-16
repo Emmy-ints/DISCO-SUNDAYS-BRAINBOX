@@ -59,6 +59,126 @@ export type Database = {
           },
         ]
       }
+      booking_segments: {
+        Row: {
+          booking_id: string
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          organization_id: string
+          raw: NonNullable<Json>
+          service_variation_name: string | null
+          square_service_variation_id: string | null
+          square_team_member_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          organization_id: string
+          raw?: NonNullable<Json>
+          service_variation_name?: string | null
+          square_service_variation_id?: string | null
+          square_team_member_id?: string | null
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          organization_id?: string
+          raw?: NonNullable<Json>
+          service_variation_name?: string | null
+          square_service_variation_id?: string | null
+          square_team_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_segments_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_segments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bookings: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          division_id: string | null
+          id: string
+          organization_id: string
+          raw: NonNullable<Json>
+          square_booking_id: string
+          square_location_id: string | null
+          starts_at: string | null
+          status: string
+          synced_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          division_id?: string | null
+          id?: string
+          organization_id: string
+          raw?: NonNullable<Json>
+          square_booking_id: string
+          square_location_id?: string | null
+          starts_at?: string | null
+          status: string
+          synced_at?: string
+          updated_at?: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          division_id?: string | null
+          id?: string
+          organization_id?: string
+          raw?: NonNullable<Json>
+          square_booking_id?: string
+          square_location_id?: string | null
+          starts_at?: string | null
+          status?: string
+          synced_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_division_id_fkey"
+            columns: ["division_id"]
+            isOneToOne: false
+            referencedRelation: "divisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           author_id: string
@@ -181,6 +301,7 @@ export type Database = {
           notes: string | null
           organization_id: string
           source: string | null
+          square_customer_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -193,6 +314,7 @@ export type Database = {
           notes?: string | null
           organization_id: string
           source?: string | null
+          square_customer_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -204,6 +326,7 @@ export type Database = {
           notes?: string | null
           organization_id?: string
           source?: string | null
+          square_customer_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -398,6 +521,73 @@ export type Database = {
         }
         Relationships: []
       }
+      payments: {
+        Row: {
+          amount_cents: number
+          contact_id: string | null
+          created_at: string
+          currency: string
+          id: string
+          organization_id: string
+          raw: NonNullable<Json>
+          square_booking_id: string | null
+          square_location_id: string | null
+          square_order_id: string | null
+          square_payment_id: string
+          status: string
+          synced_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          contact_id?: string | null
+          created_at?: string
+          currency: string
+          id?: string
+          organization_id: string
+          raw?: NonNullable<Json>
+          square_booking_id?: string | null
+          square_location_id?: string | null
+          square_order_id?: string | null
+          square_payment_id: string
+          status: string
+          synced_at?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          contact_id?: string | null
+          created_at?: string
+          currency?: string
+          id?: string
+          organization_id?: string
+          raw?: NonNullable<Json>
+          square_booking_id?: string | null
+          square_location_id?: string | null
+          square_order_id?: string | null
+          square_payment_id?: string
+          status?: string
+          synced_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -461,6 +651,93 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "projects_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      square_locations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          raw: NonNullable<Json>
+          square_location_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          raw?: NonNullable<Json>
+          square_location_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          raw?: NonNullable<Json>
+          square_location_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "square_locations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      square_webhook_events: {
+        Row: {
+          event_type: string
+          id: string
+          merchant_id: string
+          organization_id: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+          square_event_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_type: string
+          id?: string
+          merchant_id: string
+          organization_id?: string | null
+          payload: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+          square_event_id: string
+        }
+        Update: {
+          event_type?: string
+          id?: string
+          merchant_id?: string
+          organization_id?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+          square_event_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "square_webhook_events_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
