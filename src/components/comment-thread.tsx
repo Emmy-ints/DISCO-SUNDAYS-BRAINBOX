@@ -11,7 +11,7 @@ type CommentThreadProps = {
   /** Path to revalidate after a comment is added/edited/deleted (the page this thread is embedded in). */
   redirectPath: string;
   currentUserId: string;
-  currentUserRole: MembershipRole;
+  currentUserRole: MembershipRole[];
 };
 
 /**

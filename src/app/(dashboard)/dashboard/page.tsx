@@ -1,5 +1,5 @@
 import { getUserContext } from "@/lib/permissions/context";
-import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { formatRoles } from "@/lib/permissions/roles";
 import { createOrganizationAction } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +50,7 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{active.organization.name}</h1>
           <p className="text-sm text-muted-foreground">
-            You are {ROLE_LABELS[active.role]} here. Division workspaces (studio, artist
+            You are {formatRoles(active.role)} here. Division workspaces (studio, artist
             development, radio, events, digital media) are not built yet — see the feature
             register for what&apos;s planned next.
           </p>
@@ -70,7 +70,7 @@ export default async function DashboardPage() {
               >
                 <CardHeader>
                   <CardTitle>{membership.organization.name}</CardTitle>
-                  <CardDescription>{ROLE_LABELS[membership.role]}</CardDescription>
+                  <CardDescription>{formatRoles(membership.role)}</CardDescription>
                 </CardHeader>
                 <CardFooter className="text-xs text-muted-foreground">
                   Member since {new Date(membership.created_at).toLocaleDateString()}

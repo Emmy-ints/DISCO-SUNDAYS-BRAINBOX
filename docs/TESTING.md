@@ -424,6 +424,60 @@ See `docs/MFA.md` for the design. Testing status, split by layer:
   publishable key once the proxy was out of the way. Both `.env.local` and
   the Vercel project env var were reverted to the publishable key.
 
+## Multi-role memberships (decision #2) — live RLS verification
+
+Since `supabase/migrations/20261220090000_add_contractor_artist_roles.sql`,
+`20261220090100_multi_role_memberships.sql`, and
+`20261220090200_contractor_internal_work_access.sql`: `memberships.role`
+changed from a single `membership_role` value to a non-empty
+`membership_role[]` array, to support one person holding more than one
+role in the same organization. Verified live against the dev Supabase
+project with throwaway fixtures (one org, `mfa_required_roles` temporarily
+set to `{}` to isolate the role-array logic from the already-verified MFA
+gate), using the `set_config('request.jwt.claims', ...)` simulated-session
+technique with `set local role authenticated` (the `postgres` role used by
+direct SQL access has `BYPASSRLS` and would otherwise make every policy a
+no-op):
+
+- **`contacts_select` by role** (one contact row, one membership per role):
+  `owner` → visible, `org_admin` → visible, `staff` → visible,
+  `contractor` → visible (confirms contractor defaults to staff-equivalent
+  internal-work access), `artist` alone → **not visible** (confirms
+  artist defaults to client-equivalent, no internal-work access),
+  `client` → not visible (baseline unchanged), and a `{staff, artist}`
+  multi-role membership → visible (confirms array-overlap grants access
+  via the qualifying `staff` role even though `artist` alone would not).
+- **`memberships_insert`/`memberships_update` owner-role guard** — the
+  policy logic changed from `role <> 'owner'` to
+  `not (role && array['owner']::public.membership_role[])`: an `org_admin`
+  (no `owner` role) was correctly **denied** inserting a new membership
+  with `role = {owner}`, correctly **allowed** inserting one with
+  `role = {staff}`, and correctly **denied** inserting one with
+  `role = {staff, owner}` (confirms the array-overlap check catches
+  `owner` regardless of array order or other roles present). An `owner`
+  was correctly **allowed** to insert a membership with
+  `role = {owner, staff}`. The same owner/non-owner split was re-checked
+  on `UPDATE`: `org_admin` denied promoting an existing membership to
+  `{owner}`; `owner` allowed changing it to `{staff, finance}`.
+- All fixtures (1 organization, 10 throwaway `auth.users` rows, their
+  memberships, 1 contact) were deleted immediately after, and a follow-up
+  `SELECT count(*)` confirmed zero residue.
+- `get_advisors` (security + performance) run again after the migration:
+  no new findings — the `SECURITY DEFINER` findings for `has_org_role`/
+  `has_org_role_with_mfa` are the same pre-existing findings as before,
+  now just showing the updated array-typed signature.
+- Full Playwright E2E suite (`npm run test:e2e`) run twice, live, after
+  the migration and the `src/lib/permissions/roles.ts` refactor: **14/14
+  both times** — no spec currently exercises multi-role scenarios
+  directly, but every existing role-dependent flow (sign-in, org creation,
+  contacts/projects/tasks/comments/notifications/calendar RLS-gated UI)
+  still passes with the array-based role column.
+- `src/lib/permissions/roles.test.ts` (Vitest unit tests) updated for the
+  new `MembershipRole[]` calling convention and extended with cases for
+  the contractor/artist defaults and the multi-role union behavior
+  (`canReadWriteContacts(["artist", "staff"])` → `true`); `npm test`:
+  12/12 passing.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per

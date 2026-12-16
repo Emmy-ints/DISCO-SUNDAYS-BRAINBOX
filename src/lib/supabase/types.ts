@@ -1,8 +1,3 @@
-// AUTO-GENERATED — do not edit by hand.
-// Regenerate with `mcp__Supabase__generate_typescript_types` (or the
-// Supabase CLI equivalent) after every migration that changes the public
-// schema, and commit the result in the same change as the migration.
-
 export type Json =
   | string
   | number
@@ -266,7 +261,7 @@ export type Database = {
           id: string
           invited_by: string | null
           organization_id: string
-          role: Database["public"]["Enums"]["membership_role"]
+          role: Database["public"]["Enums"]["membership_role"][]
           status: Database["public"]["Enums"]["membership_status"]
           updated_at: string
           user_id: string
@@ -277,7 +272,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           organization_id: string
-          role: Database["public"]["Enums"]["membership_role"]
+          role: Database["public"]["Enums"]["membership_role"][]
           status?: Database["public"]["Enums"]["membership_status"]
           updated_at?: string
           user_id: string
@@ -287,7 +282,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           organization_id?: string
-          role?: Database["public"]["Enums"]["membership_role"]
+          role?: Database["public"]["Enums"]["membership_role"][]
           status?: Database["public"]["Enums"]["membership_status"]
           updated_at?: string
           user_id?: string
@@ -631,6 +626,8 @@ export type Database = {
         | "staff"
         | "finance"
         | "client"
+        | "contractor"
+        | "artist"
       membership_status: "invited" | "active" | "suspended"
       project_status: "active" | "on_hold" | "completed" | "archived"
       task_status: "todo" | "in_progress" | "done" | "cancelled"
@@ -777,6 +774,8 @@ export const Constants = {
         "staff",
         "finance",
         "client",
+        "contractor",
+        "artist",
       ],
       membership_status: ["invited", "active", "suspended"],
       project_status: ["active", "on_hold", "completed", "archived"],

@@ -1,10 +1,11 @@
 # Permission matrix
 
 This is the build guide's baseline role set (Section 6), as implemented by
-the Phase 1 foundation migration. It is a **starting default, not confirmed
-business policy** — the business may rename, split, or add roles per
-division as real workflows are specified. Any change here must be mirrored
-in `supabase/migrations/` and re-verified per `docs/TESTING.md`.
+the Phase 1 foundation migration, plus `contractor` and `artist` added per
+decision #2 in `docs/DECISIONS_NEEDED.md`. It is a **starting default, not
+confirmed business policy** — the business may rename, split, or add roles
+per division as real workflows are specified. Any change here must be
+mirrored in `supabase/migrations/` and re-verified per `docs/TESTING.md`.
 
 | Role                | Implemented today                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------- |
@@ -13,8 +14,27 @@ in `supabase/migrations/` and re-verified per `docs/TESTING.md`.
 | `division_manager`      | Can read their organization's data (members, divisions). No division-specific tables exist yet to scope further. |
 | `staff`                 | Can read their organization's data. Cannot manage memberships or divisions.        |
 | `finance`               | Same as `staff` today — no financial tables exist yet to grant scoped access to.    |
+| `contractor`            | Default: same internal-work access as `staff` (contacts/projects/tasks/comments read-write). Not confirmed business policy — see decision #2. |
 | `client`                | Same as `staff` today — no client-portal sharing model exists yet; a client should **not** be given this role in a real organization until that model is built. |
+| `artist`                | Default: same (no internal-work) access as `client`. Not confirmed business policy — see decision #2. |
 | (signed out / `anon`)   | No access to any organization data. Can sign up, sign in, request a password reset. |
+
+## Multi-role memberships
+
+Since `supabase/migrations/20261220090100_multi_role_memberships.sql`, a
+membership's `role` column is a **non-empty array** of roles
+(`membership_role[]`, `memberships_role_non_empty` check constraint), not a
+single value — one person can hold more than one role in the same
+organization at once (e.g. `{staff, artist}`). `has_org_role` and
+`has_org_role_with_mfa` grant access on **array overlap**
+(`m.role && p_roles`): any one qualifying role in the set is enough, so a
+`{staff, artist}` member gets `staff`'s internal-work access even though
+`artist` alone would not grant it. The `memberships_insert`/
+`memberships_update` policies block a non-`owner` from granting (or
+changing a membership to) any role set that *contains* `owner`, regardless
+of array order or what other roles are also in the set. Live-RLS-verified
+with throwaway fixtures covering every role above plus a multi-role case —
+see `docs/TESTING.md`.
 
 ## What every role shares
 
@@ -33,8 +53,8 @@ Since `supabase/migrations/20261216090000_crm_contacts.sql`:
 | Role | Contacts / contact methods |
 | --- | --- |
 | `owner`, `org_admin` | Read, create, edit, **delete** |
-| `division_manager`, `staff`, `finance` | Read, create, edit — **cannot delete** |
-| `client` | No access — CRM data is treated as internal until a client-portal sharing model exists (see "Open for later phases" below) |
+| `division_manager`, `staff`, `finance`, `contractor` | Read, create, edit — **cannot delete** |
+| `client`, `artist` | No access — CRM data is treated as internal until a client-portal sharing model exists (see "Open for later phases" below) |
 
 This split is a default, not confirmed business policy — see decision #21
 in `docs/DECISIONS_NEEDED.md`.
@@ -47,8 +67,8 @@ same split as CRM contacts above:
 | Role | Projects / tasks |
 | --- | --- |
 | `owner`, `org_admin` | Read, create, edit, **delete** |
-| `division_manager`, `staff`, `finance` | Read, create, edit — **cannot delete** |
-| `client` | No access |
+| `division_manager`, `staff`, `finance`, `contractor` | Read, create, edit — **cannot delete** |
+| `client`, `artist` | No access |
 
 A task always belongs to a project; visibility is org-wide (no
 per-project membership/collaborator list yet — same model as contacts).
@@ -64,8 +84,8 @@ have their own, stricter rule:
 
 | Role | Read / create a comment | Edit a comment | Delete a comment |
 | --- | --- | --- | --- |
-| `owner`, `org_admin`, `division_manager`, `staff`, `finance` | Yes | Only their own | Their own, **or** `owner`/`org_admin` can delete anyone's (moderation) |
-| `client` | No access | — | — |
+| `owner`, `org_admin`, `division_manager`, `staff`, `finance`, `contractor` | Yes | Only their own | Their own, **or** `owner`/`org_admin` can delete anyone's (moderation) |
+| `client`, `artist` | No access | — | — |
 
 A default, not confirmed business policy — see decision #23 in
 `docs/DECISIONS_NEEDED.md`.
@@ -108,8 +128,8 @@ why this default was chosen.
 
 No new table or policy. `/dashboard/calendar` reads `tasks.due_date`
 through the existing `tasks_select` RLS policy (every role except
-`client` — see "Projects + tasks" above), so a `client` sees an empty
-calendar, same as the projects/tasks list pages.
+`client`/`artist` — see "Projects + tasks" above), so a `client` or
+`artist` sees an empty calendar, same as the projects/tasks list pages.
 
 ## Open for later phases
 

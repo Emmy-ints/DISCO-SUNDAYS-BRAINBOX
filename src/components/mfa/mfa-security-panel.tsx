@@ -26,7 +26,7 @@ import {
 type ManagedOrganization = {
   id: string;
   name: string;
-  role: MembershipRole;
+  role: MembershipRole[];
   mfaRequiredRoles: MembershipRole[];
 };
 

@@ -9,4 +9,6 @@ export const MFA_POLICY_ROLE_ORDER = [
   "staff",
   "finance",
   "client",
+  "contractor",
+  "artist",
 ] as const;

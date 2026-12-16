@@ -92,11 +92,22 @@ E2E test (`tests/e2e/calendar.spec.ts`).
 **Phase 2 ("shared work foundation") is now complete**: CRM contacts,
 projects/tasks, comments, the activity feed, in-app notifications, and
 a calendar view, all schema/RLS-verified live and browser-E2E-tested.
-Phase 3 onward is **blocked** on the business decisions tracked in
-`docs/DECISIONS_NEEDED.md` (studio/membership rules, artist development
-eligibility, radio/Airtime Pro access, financial system of record, and
-the rest) — there is no more default-and-build-anyway work left to do
-without guessing confirmed business policy.
+
+**Decision #1 (org structure) and decision #2 (role set) are now
+resolved** per `docs/DECISIONS_NEEDED.md`: Disco Sundays is confirmed as
+one organization with six divisions (EmmaForYou explicitly excluded from
+this platform's scope), and the role set is the Phase 1 baseline plus
+`contractor` and `artist`, with multi-role memberships (one person can
+hold more than one role at once — `memberships.role` is now a non-empty
+array, `has_org_role`/`has_org_role_with_mfa` grant on array overlap).
+Live-RLS-verified and E2E-re-verified — see `docs/TESTING.md` and
+`docs/PERMISSION_MATRIX.md`.
+
+Phase 3 onward is **blocked** on the remaining business decisions
+tracked in `docs/DECISIONS_NEEDED.md` (studio/membership rules, artist
+development eligibility, radio/Airtime Pro access, financial system of
+record, and the rest) — there is no more default-and-build-anyway work
+left to do without guessing confirmed business policy.
 
 ## Phase 3 — studio operating workflows (blocked)
 
