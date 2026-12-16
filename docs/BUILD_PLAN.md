@@ -249,14 +249,27 @@ infrastructure only**:
   and a service via the admin client. Full suite re-run: 17/18 passing
   (same pre-existing sandbox proxy MFA quirk, unrelated).
 
+- **Org-wide payments list is now built and live-verified (task #40,
+  2026-12-16)**: `/dashboard/payments` lists the 200 most recent
+  synced payments org-wide, parallel to `/dashboard/bookings` —
+  contact, formatted amount, status. New `formatMoney()` helper
+  (`src/lib/square/money.ts`, 4/4 unit tests) turns
+  `amount_cents`/`currency` into a display string via
+  `Intl.NumberFormat`, falling back for a currency code it doesn't
+  recognize rather than crashing the page. No new schema/RLS — reuses
+  the existing `canReadPayments` gate from the membership dashboard.
+  Verified live with `tests/e2e/payments.spec.ts` seeding a $75 USD
+  payment via the admin client. Full suite re-run: 18/19 passing (same
+  pre-existing sandbox proxy MFA quirk, unrelated).
+
 **Still blocked** on: Crash Test booking enforcement itself (the
 business rule — one per artist, ever — is confirmed; only how to
 enforce it against Square's booking API is open, and a history view now
 exists for staff in the meantime), mix/master revision limits/QC/
 approval authority (visibility into booked sessions now exists; the
-policy itself remains undecided), and actually taking/managing bookings
-in this app (by design — Square stays the system of record) — none of
-these should be guessed.
+policy itself remains undecided), and actually taking/managing
+bookings/payments in this app (by design — Square stays the system of
+record) — none of these should be guessed.
 
 ## Phase 4 — artist development (blocked)
 

@@ -293,7 +293,10 @@ and excluding a Crash Test booking, same reason
 (`tests/e2e/mix-master.spec.ts` — see its own section below); and
 (since Phase 3's fourth slice) the org-wide bookings list showing a
 synced booking's contact, location, and service
-(`tests/e2e/bookings.spec.ts` — see its own section below).
+(`tests/e2e/bookings.spec.ts` — see its own section below); and (since
+Phase 3's fifth slice) the org-wide payments list showing a synced
+payment's contact and formatted amount (`tests/e2e/payments.spec.ts`
+— see its own section below).
 
 A real bug was caught and fixed while writing `comments.spec.ts`: the
 test used `getByRole("button", { name: "Save" })` and
@@ -823,6 +826,43 @@ zero rows left after the run.
 appears in the route list), and `npm run lint` all pass. No new pure
 logic to unit-test — this page is a straightforward read-and-render,
 unlike the Crash Test/membership/mix-master classifiers.
+
+## Org-wide payments list — live verification (2026-12-16)
+
+The fifth Phase 3 feature: `/dashboard/payments`, parallel to
+`/dashboard/bookings` but for `payments` — the 200 most recent synced
+payments org-wide, each with its contact, formatted amount, and
+status. Square remains the real payment processor; this is read-only
+visibility, not a payments UI. Gated by the existing `canReadPayments`
+helper (same as the membership dashboard), matching `payments_select`
+exactly.
+
+New `src/lib/square/money.ts`'s `formatMoney()` turns
+`amount_cents`/`currency` into a display string via
+`Intl.NumberFormat`'s currency style, falling back to a plain
+`"X.XX CODE"` string if `Intl.NumberFormat` throws on a currency code
+it doesn't recognize — `payments.currency` is passthrough text from
+Square, not validated against a known set, so a malformed or exotic
+code shouldn't be able to crash the page. Unit tests: `src/lib/square/
+money.test.ts` (4/4) — whole-dollar USD, a fractional USD amount,
+zero, and the unrecognized-currency fallback.
+
+Verified live with a new Playwright spec, `tests/e2e/payments.spec.ts`,
+seeding one throwaway contact and one $75.00 USD `COMPLETED` payment
+via the admin client (`payments` has no insert policy for
+`authenticated` users), then confirming `/dashboard/payments` shows
+the contact link, "$75.00", and "COMPLETED" — then cleaning up both.
+
+Ran as part of a full suite re-run, inserted alphabetically between
+`notifications.spec.ts` and `projects.spec.ts`: **18/19 passed**,
+including this new spec. The one failure is the same pre-existing
+sandbox proxy MFA quirk described above, unrelated to this change. A
+follow-up `SELECT count(*)` across `contacts`/`payments` confirmed
+zero rows left after the run.
+
+`npm run typecheck`, `npm test` (50/50, up from 46/46 — the 4 new
+`money.test.ts` tests), `npm run build` (new `/dashboard/payments`
+route appears in the route list), and `npm run lint` all pass.
 
 ## What "tested" does not mean yet
 
