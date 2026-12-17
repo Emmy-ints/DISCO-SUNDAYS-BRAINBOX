@@ -15,6 +15,7 @@ function buildEntityLink(
   entityType: string,
   entityId: string,
   taskProjectIds: Map<string, string>,
+  bookingContactIds: Map<string, string>,
 ): string | null {
   switch (entityType) {
     case "contact":
@@ -24,6 +25,13 @@ function buildEntityLink(
     case "task": {
       const projectId = taskProjectIds.get(entityId);
       return projectId ? `/dashboard/projects/${projectId}/tasks/${entityId}` : null;
+    }
+    case "booking": {
+      // There's no standalone booking detail page — this notification
+      // (see 20261224090000_crash_test_duplicate_detection.sql) is about
+      // a contact's Crash Test history, which lives on the contact page.
+      const contactId = bookingContactIds.get(entityId);
+      return contactId ? `/dashboard/contacts/${contactId}` : null;
     }
     default:
       return null;
@@ -59,6 +67,16 @@ export default async function NotificationsPage() {
     : { data: [] as { id: string; project_id: string }[] };
   const taskProjectIds = new Map((tasks ?? []).map((task) => [task.id, task.project_id]));
 
+  const bookingIds = [
+    ...new Set((notifications ?? []).filter((n) => n.entity_type === "booking").map((n) => n.entity_id)),
+  ];
+  const { data: bookings } = bookingIds.length
+    ? await supabase.from("bookings").select("id, contact_id").in("id", bookingIds)
+    : { data: [] as { id: string; contact_id: string | null }[] };
+  const bookingContactIds = new Map(
+    (bookings ?? []).filter((b) => b.contact_id).map((b) => [b.id, b.contact_id as string]),
+  );
+
   const unreadCount = (notifications ?? []).filter((n) => !n.read_at).length;
 
   return (
@@ -82,6 +100,7 @@ export default async function NotificationsPage() {
                   notification.entity_type,
                   notification.entity_id,
                   taskProjectIds,
+                  bookingContactIds,
                 );
                 const isUnread = !notification.read_at;
 

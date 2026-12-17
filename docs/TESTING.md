@@ -1667,6 +1667,55 @@ and touch nothing else; clean them up the next time a destructive SQL
 call to this project succeeds (e.g. `delete from organizations where
 id = '00000000-0000-4000-f000-000000000031'`, which cascades).
 
+## Phase 3 continuation: Crash Test duplicate-booking detection (2026-12-17)
+
+`supabase/migrations/20261224090000_crash_test_duplicate_detection.sql`
+(trigger `booking_segments_notify_duplicate_crash_test`), verified live
+against dev Supabase (`ombmewirkwqssvfjehxe`) with throwaway fixtures:
+org `00000000-0000-4000-f000-000000000041` ("Phase3 CrashTest Test Org"),
+users `...e000-000000000041` (owner) and `...042` (staff), contact
+`...f000-000000000051`, bookings `...061`/`...062`/`...063`.
+
+- Inserted a `"Crash Test Session"` segment on booking `...061` (the
+  contact's first/only Crash Test booking) → confirmed **0** rows in
+  `notifications` with `type = 'crash_test.duplicate_detected'`. Correct:
+  a first booking is not a duplicate.
+- Inserted a `"crash test (lowercase variant)"` segment on a *different*
+  booking (`...062`) for the **same contact** → confirmed exactly **1**
+  notification, addressed to the owner (`...e000-000000000041`), **not**
+  the staff member (`...e000-000000000042`) — confirms the recipient
+  query (`role && array['owner','org_admin','division_manager']`)
+  correctly excludes `staff`. The notification's `entity_type`/`entity_id`
+  correctly identified the triggering booking (`...062`), and the match
+  is confirmed case-insensitive (the real Square catalog item name's
+  exact casing isn't confirmed — see `crash-test.ts`'s own header
+  comment — so this was deliberately tested against a non-canonical
+  casing, not just `"Crash Test"` verbatim).
+- The resync-dedup case (deleting and re-inserting booking `...062`'s
+  segments, as `src/lib/square/sync.ts` does on every webhook delivery,
+  to confirm the same real-world booking does **not** produce a second
+  notification) and the unrelated-service-name negative case (a
+  `"Mixing 1hr"` segment on a third booking, to confirm it never
+  notifies) were designed and attempted, but the combined SQL call hit
+  the same destructive-SQL confirmation timeout documented earlier in
+  this file (a `delete from public.booking_segments ...` statement) and
+  did not complete. Per that tool's own instruction, it was not retried
+  this turn. **Not claimed as tested**: the dedup/negative-case logic is
+  believed correct by code inspection (the `exists (...)` guard checks
+  `entity_type = 'booking' and entity_id = new.booking_id` before
+  inserting, and the regex guard clause returns early for non-matching
+  names), and the two cases that *did* complete live (first-booking and
+  second-booking-notifies) exercise the same trigger function end to end,
+  but the resync-dedup and unrelated-service paths specifically were not
+  independently, live, first-hand re-confirmed this session.
+- **Known residue**: the fixtures above (org
+  `00000000-0000-4000-f000-000000000041` and everything under it) were
+  **not** cleaned up, for the same reason — the cleanup delete was part
+  of the same timed-out call. Isolated under a unique synthetic org id,
+  touches nothing else; clean up with `delete from organizations where
+  id = '00000000-0000-4000-f000-000000000041'` (cascades) once a
+  destructive SQL call to this project succeeds again.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per

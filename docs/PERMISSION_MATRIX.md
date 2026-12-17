@@ -153,6 +153,20 @@ policy above (`owner`/`org_admin`/`finance`), just adding a second
 price-based filter ($250/month) alongside the existing $200 Unlimited
 Membership one over the same read-only `payments` data.
 
+**Crash Test duplicate-booking detection (decision #4, 2026-12-17)**: no
+new table or RLS. `supabase/migrations/20261224090000_crash_test_duplicate_detection.sql`
+adds a `SECURITY DEFINER` trigger on `booking_segments` insert, mirroring
+`notify_task_assignment`/`notify_comment_created`'s own pattern — when a
+second Crash-Test-classified booking syncs in for a contact who already
+has one, it inserts a `notifications` row (type
+`crash_test.duplicate_detected`) for every `owner`/`org_admin`/
+`division_manager` membership in the org. Recipients then read it under
+the existing `notifications_select` policy (`recipient_id = auth.uid()`)
+— no one gets broader read access than they already had. This is
+detection/alerting only: Square remains the system of record for bookings
+(decision #13) and this app cannot reject or cancel a Square booking, so
+the duplicate booking still exists after the notification fires.
+
 ## Mix/Master QC sign-off (decision #7, 2026-12-17)
 
 Since `supabase/migrations/20261223090000_mix_master_qc.sql` — a small,

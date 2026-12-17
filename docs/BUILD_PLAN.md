@@ -504,6 +504,24 @@ a destructive-SQL confirmation step timed out unanswered partway
 through verification. See `docs/DECISIONS_NEEDED.md` decisions #2/#3/#7
 and `docs/TESTING.md` for the full detail.
 
+**Phase 3 continuation, part 2 (2026-12-17) — Crash Test duplicate-booking
+detection**: the one-per-artist rule itself was already confirmed
+(decision #4); what didn't exist was any mechanism that surfaces a
+*second* Crash Test booking to staff. Built as detection + notification,
+not enforcement — this app cannot reject or cancel a Square booking
+(Square is the system of record, decision #13), so a new trigger on
+`booking_segments` insert notifies the org's owner/org_admin/
+division_manager via the existing `notifications` table the moment a
+second Crash-Test-classified booking syncs in for a contact who already
+has one. Zero new tables. Live-verified (first booking → no notification;
+second → exactly one, correctly addressed to the owner only); the resync-
+dedup and unrelated-service-name negative cases were designed and
+migrated but not independently re-verified this session — the same
+destructive-SQL confirmation timeout hit again partway through. Full
+regression (`typecheck`/`lint`/`test` 62/62/`build`) passes. See
+`docs/DECISIONS_NEEDED.md` decision #4 and `docs/TESTING.md` for detail,
+including the un-cleaned-up throwaway fixtures left from this gap.
+
 ## Phase 4 — artist development (blocked)
 
 Blocked on eligibility criteria, plan structure, booking limits, milestone
