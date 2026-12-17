@@ -73,8 +73,8 @@ Since `supabase/migrations/20261216090000_crm_contacts.sql`:
 | `division_manager`, `staff`, `finance`, `contractor` | Read, create, edit — **cannot delete** |
 | `client`, `artist` | No access — CRM data is treated as internal until a client-portal sharing model exists (see "Open for later phases" below) |
 
-This split is a default, not confirmed business policy — see decision #21
-in `docs/DECISIONS_NEEDED.md`.
+This split was a default, now owner-confirmed (2026-12-17) — see decision
+#21 in `docs/DECISIONS_NEEDED.md`.
 
 ## Projects / tasks (Phase 2 slice 2)
 
@@ -89,7 +89,7 @@ same split as CRM contacts above:
 
 A task always belongs to a project; visibility is org-wide (no
 per-project membership/collaborator list yet — same model as contacts).
-A default, not confirmed business policy — see decision #22 in
+A default, now owner-confirmed (2026-12-17) — see decision #22 in
 `docs/DECISIONS_NEEDED.md`.
 
 ## Comments (Phase 2 slice 3, part 1)
@@ -104,7 +104,7 @@ have their own, stricter rule:
 | `owner`, `org_admin`, `division_manager`, `staff`, `finance`, `contractor` | Yes | Only their own | Their own, **or** `owner`/`org_admin` can delete anyone's (moderation) |
 | `client`, `artist` | No access | — | — |
 
-A default, not confirmed business policy — see decision #23 in
+A default, now owner-confirmed (2026-12-17) — see decision #23 in
 `docs/DECISIONS_NEEDED.md`.
 
 ## Notifications (Phase 2 slice 3, part 2)
@@ -120,7 +120,7 @@ role-based at all — purely recipient-scoped:
 Rows are created only by `SECURITY DEFINER` triggers (task assignment,
 new comment on something you created) — no role, including `owner`, can
 insert one directly. Which events trigger a notification is a default,
-not confirmed business policy — see decision #24 in
+now owner-confirmed (2026-12-17) — see decision #24 in
 `docs/DECISIONS_NEEDED.md`.
 
 ## Square sync (decision #26)

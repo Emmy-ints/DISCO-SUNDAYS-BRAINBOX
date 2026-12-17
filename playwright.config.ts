@@ -21,6 +21,15 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: "list",
+  // Raised from Playwright's 5s default: this sandbox's proxied path to
+  // the dev Supabase project has shown some mutations (ones firing
+  // several triggers — audit, notifications, reminder recompute) taking
+  // longer than 5s under load, intermittently failing assertions that
+  // immediately follow a write. Harmless for faster runs; just more
+  // patient when the sandbox itself is slow.
+  expect: {
+    timeout: 15_000,
+  },
   use: {
     baseURL: "http://localhost:3000",
     trace: "off",

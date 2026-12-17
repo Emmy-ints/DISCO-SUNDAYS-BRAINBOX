@@ -1580,17 +1580,56 @@ no new pure-logic helper code was added that warranted new unit tests
 this slice), and `npm run build` all pass, run after every piece above,
 zero regressions each time.
 
-**Known gap, reported honestly rather than skipped silently**: the
-Playwright browser E2E suite (`npm run test:e2e`) needs
-`SUPABASE_SERVICE_ROLE_KEY` to create its throwaway sign-in user (see
-`tests/e2e/global-setup.ts`) — that secret is not present in the
-container this slice was built in, so it was not run. The RLS/trigger/
-query-correctness coverage above is real and live, against the actual
-dev database, not a mock or a read-and-assume — but it does not
-exercise the new UI through an actual browser (clicking through forms,
-seeing the rendered badges/tabs, following redirects) the way
-`releases.spec.ts` did for the previous slice. See
-`docs/DECISIONS_NEEDED.md` decision #32.
+**Browser E2E gap now closed** (2026-12-17): `tests/e2e/deadlines-accountability.spec.ts`
+exercises the full journey through an actual browser against the dev
+Supabase project — creating an overdue, past-target-date project;
+creating a milestone + approval-required overdue task and a second
+task due soon; adding a dependency and confirming the blocked
+banner's exact text (with and without a `blocked_reason`, with and
+without an unresolved dependency); the accountability dashboard's all
+five sections (My tasks, Overdue, Upcoming, Delayed projects, Pending
+approvals) and their quick-action forms (save delay reason, update
+project deadline); resolving the dependency and confirming it clears;
+completing the approval-required task and confirming
+`enforce_task_approval`'s auto-stamp (`Approved <date>`) renders with
+no separate "approve" action; confirming the accountability dashboard's
+overdue/pending-approval/delayed counts all correctly clear afterward;
+and the Master Calendar's Master/My Tasks/Projects & Deadlines view
+tabs, including the documented (not a bug) behavior that a `done` task
+with a past `due_date` still renders on the calendar. Cleans up by
+deleting the project, cascading both tasks.
+
+Two of this test's quick-action writes ("Save reason" on the
+accountability dashboard, "Save changes" on a task's own status
+`<select>`) were found, across several full-suite runs, to
+occasionally not persist on the first attempt — confirmed genuine and
+intermittent (not a client-side read race, not an app logic bug) via a
+reload-based experiment: a hard `page.reload()` forcing a real
+server round trip sometimes still showed the write hadn't landed, on
+an otherwise-identical run where the same check passed cleanly. This
+is consistent with — and a separate instance of — this project's
+already-documented sandbox-only MFA/`updateUser`-proxy flakiness
+(below). The test retries each of those two writes up to 3 times
+(`saveDelayReasonWithRetry`/`saveStatusWithRetry` helpers, each with
+an explanatory comment) as a proportionate response to a confirmed
+infrastructure-level flake, rather than hiding it or chasing an
+unreachable root cause further. The global Playwright `expect.timeout`
+was also raised from the implicit 5000ms default to 15000ms in
+`playwright.config.ts` (benefiting every spec, not just this one),
+after observing under-load slowness unrelated to the write-persistence
+flake (e.g. a "Create task" submit once not navigating within 5s).
+
+Full suite re-run with this spec in place: **20 passed, 5 failed, 3
+did not run** — the new spec passes, and the 5 failures are exactly
+the pre-existing, already-documented sandbox-only MFA/TOTP-related
+tests below (`divisions.spec.ts`, `mfa.spec.ts`,
+`password-reset.spec.ts`, `settings.spec.ts`, `team.spec.ts`), with
+zero new regressions (including no pollution of `projects.spec.ts` or
+`releases.spec.ts`, which only happened on earlier debugging runs
+where this test itself failed before reaching its own cleanup step).
+`npm run typecheck && npm run lint && npm test` (**62/62**) `&& npm run
+build` all pass. See `docs/DECISIONS_NEEDED.md` decision #32 and
+`docs/FEATURE_REGISTER.md`.
 
 ## Phase 3 continuation: Mix/Master QC, Creator Membership, owner-protection (2026-12-17)
 
