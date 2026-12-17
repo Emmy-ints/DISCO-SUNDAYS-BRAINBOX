@@ -624,7 +624,10 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          priority: Database["public"]["Enums"]["priority_level"]
+          start_date: string | null
           status: Database["public"]["Enums"]["project_status"]
+          target_completion_date: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -635,7 +638,10 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
+          target_completion_date?: string | null
           updated_at?: string
         }
         Update: {
@@ -645,7 +651,10 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          start_date?: string | null
           status?: Database["public"]["Enums"]["project_status"]
+          target_completion_date?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -757,6 +766,60 @@ export type Database = {
           },
         ]
       }
+      scheduled_reminders: {
+        Row: {
+          attempt_count: number
+          cancelled_at: string | null
+          created_at: string
+          delivered_at: string | null
+          entity_id: string
+          entity_type: string
+          fire_at: string
+          id: string
+          last_error: string | null
+          organization_id: string
+          recipient_id: string
+          reminder_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          cancelled_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          entity_id: string
+          entity_type: string
+          fire_at: string
+          id?: string
+          last_error?: string | null
+          organization_id: string
+          recipient_id: string
+          reminder_type: string
+        }
+        Update: {
+          attempt_count?: number
+          cancelled_at?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          fire_at?: string
+          id?: string
+          last_error?: string | null
+          organization_id?: string
+          recipient_id?: string
+          reminder_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_reminders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       square_locations: {
         Row: {
           created_at: string
@@ -844,15 +907,72 @@ export type Database = {
           },
         ]
       }
+      task_dependencies: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          depends_on_task_id: string
+          id: string
+          organization_id: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          depends_on_task_id: string
+          id?: string
+          organization_id: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          depends_on_task_id?: string
+          id?: string
+          organization_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_dependencies_depends_on_task_id_fkey"
+            columns: ["depends_on_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_dependencies_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_dependencies_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks: {
         Row: {
+          approval_required: boolean
+          approved_at: string | null
+          approved_by: string | null
           assignee_id: string | null
+          blocked_reason: string | null
           created_at: string
           created_by: string | null
           description: string | null
           due_date: string | null
           id: string
+          is_milestone: boolean
           organization_id: string
+          priority: Database["public"]["Enums"]["priority_level"]
+          progress: number
           project_id: string
           status: Database["public"]["Enums"]["task_status"]
           title: string
@@ -860,26 +980,40 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
           assignee_id?: string | null
+          blocked_reason?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           due_date?: string | null
           id?: string
+          is_milestone?: boolean
           organization_id: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          progress?: number
           project_id: string
           status?: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at?: string
         }
         Update: {
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
           assignee_id?: string | null
+          blocked_reason?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           due_date?: string | null
           id?: string
+          is_milestone?: boolean
           organization_id?: string
+          priority?: Database["public"]["Enums"]["priority_level"]
+          progress?: number
           project_id?: string
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
@@ -936,6 +1070,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      compute_release_item_reminders: {
+        Args: { p_item_id: string }
+        Returns: undefined
+      }
+      compute_task_reminders: {
+        Args: { p_task_id: string }
+        Returns: undefined
+      }
       create_organization: {
         Args: { p_name: string; p_slug: string }
         Returns: {
@@ -952,6 +1094,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      deliver_due_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       generate_mfa_recovery_codes: {
         Args: Record<PropertyKey, never>
@@ -1005,6 +1151,7 @@ export type Database = {
         | "contractor"
         | "artist"
       membership_status: "invited" | "active" | "suspended"
+      priority_level: "low" | "medium" | "high" | "urgent"
       project_status: "active" | "on_hold" | "completed" | "archived"
       release_item_status:
         | "draft"
@@ -1170,6 +1317,7 @@ export const Constants = {
         "artist",
       ],
       membership_status: ["invited", "active", "suspended"],
+      priority_level: ["low", "medium", "high", "urgent"],
       project_status: ["active", "on_hold", "completed", "archived"],
       release_item_status: [
         "draft",
