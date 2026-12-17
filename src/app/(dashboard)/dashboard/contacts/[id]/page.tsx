@@ -4,8 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { canDeleteContacts, canReadWriteContacts } from "@/lib/permissions/roles";
 import {
   addContactMethodAction,
+  clearMixMasterDeliveredAction,
   deleteContactAction,
   deleteContactMethodAction,
+  markMixMasterDeliveredAction,
   updateContactAction,
 } from "../actions";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { CommentThread } from "@/components/comment-thread";
 import { isCrashTestServiceName } from "@/lib/square/crash-test";
 import { classifyMixMasterServiceName, type MixMasterServiceType } from "@/lib/square/mix-master";
+import { canMarkMixMasterDelivered } from "@/lib/permissions/mix-master";
 
 export default async function ContactDetailPage({
   params,
@@ -50,7 +53,9 @@ export default async function ContactDetailPage({
       .order("created_at"),
     supabase
       .from("bookings")
-      .select("id, status, starts_at, booking_segments(service_variation_name)")
+      .select(
+        "id, status, starts_at, booking_segments(service_variation_name), mix_master_qc(delivered_at, delivered_by, notes)",
+      )
       .eq("contact_id", id)
       .eq("organization_id", active.organization_id)
       .order("starts_at", { ascending: false }),
@@ -70,14 +75,18 @@ export default async function ContactDetailPage({
   );
 
   // Decision #7 (docs/DECISIONS_NEEDED.md): Mixing ($75/1hr) and Mastering
-  // ($50/2hr) are two separate services. Same read-only, non-enforcing
-  // approach as Crash Test history above — revision limits/QC/approval
-  // authority remain open and aren't modeled here.
+  // ($50/2hr) are two separate services. Revision limits remain "not
+  // decided yet" (owner, 2026-12-17) and are deliberately not modeled.
+  // Final delivered/complete sign-off is owner/org_admin/division_manager
+  // only (owner-confirmed), enforced by mix_master_qc's RLS, not just
+  // this page hiding the form.
   const mixMasterSessions: {
     bookingId: string;
     type: MixMasterServiceType;
     startsAt: string | null;
     status: string;
+    deliveredAt: string | null;
+    notes: string | null;
   }[] = [];
   for (const booking of contactBookings ?? []) {
     for (const segment of booking.booking_segments) {
@@ -88,12 +97,15 @@ export default async function ContactDetailPage({
           type,
           startsAt: booking.starts_at,
           status: booking.status,
+          deliveredAt: booking.mix_master_qc?.delivered_at ?? null,
+          notes: booking.mix_master_qc?.notes ?? null,
         });
       }
     }
   }
 
   const canDelete = canDeleteContacts(active.role);
+  const canSignOffMixMaster = canMarkMixMasterDelivered(active.role);
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
@@ -235,23 +247,65 @@ export default async function ContactDetailPage({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Mix/Master sessions</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Revision limits are not yet decided (decision #7) — not tracked here. Marking a
+            session delivered is the QC sign-off; only owner/org_admin/division_manager can do
+            it.
+          </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {mixMasterSessions.length > 0 ? (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-3">
               {mixMasterSessions.map((session, index) => (
                 <li
                   key={`${session.bookingId}-${index}`}
-                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                  className="flex flex-col gap-2 rounded-md border px-3 py-2 text-sm"
                 >
-                  <span>
-                    <span className="capitalize">{session.type}</span>
-                    {" — "}
-                    {session.startsAt
-                      ? new Date(session.startsAt).toLocaleDateString()
-                      : "Date unknown"}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{session.status}</span>
+                  <div className="flex items-center justify-between">
+                    <span>
+                      <span className="capitalize">{session.type}</span>
+                      {" — "}
+                      {session.startsAt
+                        ? new Date(session.startsAt).toLocaleDateString()
+                        : "Date unknown"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{session.status}</span>
+                  </div>
+                  {session.deliveredAt ? (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        Delivered {new Date(session.deliveredAt).toLocaleString()}
+                        {session.notes ? ` — ${session.notes}` : ""}
+                      </span>
+                      {canSignOffMixMaster && (
+                        <form action={clearMixMasterDeliveredAction}>
+                          <input type="hidden" name="contact_id" value={contact.id} />
+                          <input type="hidden" name="booking_id" value={session.bookingId} />
+                          <Button type="submit" variant="ghost" size="sm">
+                            Undo
+                          </Button>
+                        </form>
+                      )}
+                    </div>
+                  ) : canSignOffMixMaster ? (
+                    <form
+                      action={markMixMasterDeliveredAction}
+                      className="flex items-center gap-2"
+                    >
+                      <input type="hidden" name="contact_id" value={contact.id} />
+                      <input type="hidden" name="booking_id" value={session.bookingId} />
+                      <Input
+                        name="notes"
+                        placeholder="Optional note"
+                        className="h-8 text-xs"
+                      />
+                      <Button type="submit" size="sm">
+                        Mark delivered
+                      </Button>
+                    </form>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Not yet delivered</span>
+                  )}
                 </li>
               ))}
             </ul>

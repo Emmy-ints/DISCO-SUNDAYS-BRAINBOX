@@ -1592,6 +1592,81 @@ seeing the rendered badges/tabs, following redirects) the way
 `releases.spec.ts` did for the previous slice. See
 `docs/DECISIONS_NEEDED.md` decision #32.
 
+## Phase 3 continuation: Mix/Master QC, Creator Membership, owner-protection (2026-12-17)
+
+Three owner-directed slices, each verified live against dev Supabase
+(`ombmewirkwqssvfjehxe`) with throwaway fixtures, cleaned up as noted.
+
+**Mix/Master QC sign-off** (`mix_master_qc` table). Fixtures: org
+`00000000-0000-4000-f000-000000000031` ("Phase3 Continuation Test Org"),
+users `...e000-000000000031` (owner), `...032` (org_admin), `...033`
+(division_manager), `...034` (staff), contact `...f000-000000000041`,
+booking `...051` with a "Mixing 1hr" segment.
+
+- Staff insert into `mix_master_qc`: denied with `42501` (confirmed via
+  error, not a silent zero-rows case).
+- Division_manager insert: succeeded; a follow-up neutral `select`
+  confirmed the `BEFORE INSERT` trigger set `organization_id` correctly
+  from the booking (not from whatever the insert statement sent).
+- Staff select: succeeded (read access matches `booking_segments_select`).
+- Staff delete: affected 0 rows (RLS-denied silently, the same pattern
+  seen throughout this project for a blocked UPDATE/DELETE rather than a
+  `WITH CHECK` violation).
+- Org_admin update (notes): succeeded; organization_id remained pinned
+  to the original value (the `BEFORE UPDATE` re-pin trigger working).
+- Owner delete: succeeded; a follow-up `select count(*)` confirmed 0
+  rows remained for that booking.
+
+**Creator Membership detection** — no live DB test needed; it's a pure
+read over the existing, already-RLS-verified `payments` table, same
+shape as the existing Unlimited Membership detection. Verified with
+3 new unit tests in `membership.test.ts` (`getCreatorMembershipStatus`):
+active with a $250 payment, ignores a $200 Unlimited payment (different
+tier), lapses past the active window.
+
+**Membership owner-protection** (`memberships_update`/`_delete`
+hardening). Using the same fixtures above:
+
+- Org_admin (no `aal2` claim) updating the owner's membership status:
+  affected 0 rows — but this alone doesn't prove the *new* guard works,
+  since `has_org_role_with_mfa` also blocks at `aal1` for these roles
+  (the org's default `mfa_required_roles` is `{owner,org_admin}`).
+  Confirmed this by also trying the org_admin updating the **staff**
+  member's status without `aal2`: that affected 0 rows too, proving the
+  block was MFA, not the new guard — so the real test needed a simulated
+  `aal2` claim to isolate the two gates.
+- With `aal` set to `aal2` in the simulated JWT: org_admin updating the
+  **owner's** membership status → 0 rows affected (correctly denied by
+  the new guard specifically, MFA satisfied this time). Org_admin
+  updating the **staff** member's status → succeeded (status changed to
+  `suspended`, confirmed by a follow-up select) — proving the new guard
+  is scoped to owner-targets only, not a blanket regression.
+- The symmetric `memberships_delete` case (org_admin deleting the
+  owner's membership, expected to affect 0 rows the same way) could
+  **not** be separately live-exercised: the tool call to run it
+  triggered a destructive-SQL confirmation step that timed out
+  unanswered, twice, including on a narrower attempt and on the fixture
+  cleanup's own cascading delete. Rather than claim this was tested when
+  it wasn't, or skip it silently: the `memberships_delete` policy's
+  `USING` clause is textually identical to the now-verified
+  `memberships_update` policy's `USING` clause (see
+  `supabase/migrations/20261223100000_membership_owner_protection.sql`)
+  — the same boolean expression evaluated against the same row shape, so
+  the update test's result is strong evidence for the delete policy too,
+  but it is not independent, live, first-hand verification of the
+  `DELETE` path specifically. Flagged here and in decision #2 rather
+  than reported as passing.
+
+**Known residue**: because the delete-based cleanup also hit the same
+destructive-SQL confirmation timeout, the throwaway fixtures above
+(org `00000000-0000-4000-f000-000000000031` and everything under it)
+were **not** cleaned up as of this writing — a deviation from this
+project's usual zero-residue-after-every-test discipline, reported
+honestly. They are isolated under a unique, obviously-synthetic org id
+and touch nothing else; clean them up the next time a destructive SQL
+call to this project succeeds (e.g. `delete from organizations where
+id = '00000000-0000-4000-f000-000000000031'`, which cascades).
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per

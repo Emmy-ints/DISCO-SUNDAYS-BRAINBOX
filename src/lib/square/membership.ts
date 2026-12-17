@@ -10,12 +10,21 @@
  * monthly charges without flagging a still-paying member as lapsed; flag
  * for the owner to confirm or override, same as every other "implemented
  * as a default" row in docs/DECISIONS_NEEDED.md.
+ *
+ * Creator Membership / Personal Audio Engineer Plan (decision #3's second
+ * tier) is owner-confirmed (2026-12-17) at $250/month — the site's $200
+ * listing for the same duration is the stale one. Detected the same way,
+ * same active window, since no separate terms (daily cap, rollover, etc.)
+ * were confirmed for this tier beyond its price — don't assume the
+ * Unlimited Membership's 4hr/day cap applies to it too, that's not stated
+ * anywhere.
  */
 export const MEMBERSHIP_PRICE_CENTS = 20_000;
+export const CREATOR_MEMBERSHIP_PRICE_CENTS = 25_000;
 export const MEMBERSHIP_CURRENCY = "USD";
 export const MEMBERSHIP_ACTIVE_WINDOW_DAYS = 35;
 
-/** Decision #3: 4 hours/day usage cap, no rollover. */
+/** Decision #3: 4 hours/day usage cap, no rollover — Unlimited Membership only. */
 export const MEMBERSHIP_DAILY_CAP_MINUTES = 4 * 60;
 
 export interface MembershipPayment {
@@ -25,10 +34,10 @@ export interface MembershipPayment {
   created_at: string;
 }
 
-function isCompletedMembershipPayment(payment: MembershipPayment): boolean {
+function isCompletedMembershipPayment(payment: MembershipPayment, priceCents: number): boolean {
   return (
     payment.status === "COMPLETED" &&
-    payment.amount_cents === MEMBERSHIP_PRICE_CENTS &&
+    payment.amount_cents === priceCents &&
     payment.currency === MEMBERSHIP_CURRENCY
   );
 }
@@ -48,8 +57,9 @@ export interface MembershipStatus {
 export function getMembershipStatus(
   payments: MembershipPayment[],
   now: Date = new Date(),
+  priceCents: number = MEMBERSHIP_PRICE_CENTS,
 ): MembershipStatus {
-  const completed = payments.filter(isCompletedMembershipPayment);
+  const completed = payments.filter((payment) => isCompletedMembershipPayment(payment, priceCents));
   if (completed.length === 0) return { active: false, lastPaymentDate: null };
 
   const mostRecent = completed.reduce((latest, payment) =>
@@ -63,4 +73,11 @@ export function getMembershipStatus(
     active: ageDays >= 0 && ageDays <= MEMBERSHIP_ACTIVE_WINDOW_DAYS,
     lastPaymentDate: mostRecent.created_at,
   };
+}
+
+export function getCreatorMembershipStatus(
+  payments: MembershipPayment[],
+  now: Date = new Date(),
+): MembershipStatus {
+  return getMembershipStatus(payments, now, CREATOR_MEMBERSHIP_PRICE_CENTS);
 }

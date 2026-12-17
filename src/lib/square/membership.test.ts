@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  CREATOR_MEMBERSHIP_PRICE_CENTS,
+  getCreatorMembershipStatus,
   getMembershipStatus,
   MEMBERSHIP_ACTIVE_WINDOW_DAYS,
   MEMBERSHIP_PRICE_CENTS,
@@ -102,5 +104,38 @@ describe("getMembershipStatus", () => {
     );
     expect(status.active).toBe(true);
     expect(status.lastPaymentDate).toBe(daysAgo(10));
+  });
+});
+
+describe("getCreatorMembershipStatus", () => {
+  it("is active with a recent $250 USD completed payment", () => {
+    const status = getCreatorMembershipStatus(
+      [payment({ amount_cents: CREATOR_MEMBERSHIP_PRICE_CENTS, created_at: daysAgo(5) })],
+      NOW,
+    );
+    expect(status.active).toBe(true);
+    expect(status.lastPaymentDate).toBe(daysAgo(5));
+  });
+
+  it("ignores a $200 Unlimited Membership payment — different tier, different price", () => {
+    const status = getCreatorMembershipStatus(
+      [payment({ amount_cents: MEMBERSHIP_PRICE_CENTS, created_at: daysAgo(1) })],
+      NOW,
+    );
+    expect(status.active).toBe(false);
+    expect(status.lastPaymentDate).toBeNull();
+  });
+
+  it("is lapsed once the most recent $250 payment is older than the active window", () => {
+    const status = getCreatorMembershipStatus(
+      [
+        payment({
+          amount_cents: CREATOR_MEMBERSHIP_PRICE_CENTS,
+          created_at: daysAgo(MEMBERSHIP_ACTIVE_WINDOW_DAYS + 1),
+        }),
+      ],
+      NOW,
+    );
+    expect(status.active).toBe(false);
   });
 });

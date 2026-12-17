@@ -445,6 +445,52 @@ export type Database = {
         }
         Relationships: []
       }
+      mix_master_qc: {
+        Row: {
+          booking_id: string
+          created_at: string
+          delivered_at: string | null
+          delivered_by: string | null
+          notes: string | null
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          created_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          notes?: string | null
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          notes?: string | null
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mix_master_qc_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mix_master_qc_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           actor_id: string | null

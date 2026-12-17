@@ -36,6 +36,23 @@ of array order or what other roles are also in the set. Live-RLS-verified
 with throwaway fixtures covering every role above plus a multi-role case —
 see `docs/TESTING.md`.
 
+**Owner-protection hardening (decision #2, 2026-12-17,
+`supabase/migrations/20261223100000_membership_owner_protection.sql`)**:
+the guard above only ever covered *granting* the `owner` role. An
+org_admin could still suspend, change the roles of, or remove an
+**existing owner's own** membership row — only the team page's app-layer
+check (decision #2) hid those actions in the UI, nothing stopped them at
+the database layer. `memberships_update`'s `USING` clause and
+`memberships_delete`'s `USING` clause now both also require the actor to
+hold `owner` whenever the row being acted on already has `owner` in its
+role array — symmetric with the existing `WITH CHECK` guard for granting
+it. An org_admin can still freely update/remove any non-owner membership;
+only another owner can touch an existing owner's. Live-RLS-verified
+(update case: org_admin blocked against an owner target, allowed against
+a non-owner target, both with a simulated `aal2` claim) — see
+`docs/TESTING.md` for the one caveat (the delete case wasn't separately
+live-exercised this session).
+
 ## What every role shares
 
 - A user always sees and edits their **own** profile, and sees the profiles
@@ -129,6 +146,36 @@ Square webhook said.
 `finance` only, excluding `division_manager`/`staff`/`contractor`) because
 it carries real dollar amounts — the same tighter-for-sensitive-data
 pattern as `contacts_delete`/`projects_delete` elsewhere in this matrix.
+
+**Creator Membership detection (decision #3, 2026-12-17)**: no new table
+or RLS — `/dashboard/members` reuses the existing `payments_select`
+policy above (`owner`/`org_admin`/`finance`), just adding a second
+price-based filter ($250/month) alongside the existing $200 Unlimited
+Membership one over the same read-only `payments` data.
+
+## Mix/Master QC sign-off (decision #7, 2026-12-17)
+
+Since `supabase/migrations/20261223090000_mix_master_qc.sql` — a small,
+separate status table (`mix_master_qc`, keyed 1:1 to the `bookings` row
+it tracks via `booking_id`), since `bookings`/`booking_segments` above
+can't be written by any `authenticated` role.
+
+| Role | Read delivery status | Mark / clear delivered (insert/update/delete) |
+| --- | --- | --- |
+| `owner`, `org_admin`, `division_manager` | Yes | Yes |
+| `staff`, `finance`, `contractor` | Yes | No |
+| `client`, `artist` | No access | No access |
+
+Read access matches `booking_segments_select` exactly (anyone who can see
+a Mix/Master session can see whether it's delivered). Write access is
+narrower — owner/org_admin/division_manager only, owner-confirmed
+(decision #7) as the QC/final-approval authority, the same role set as
+`RELEASE_APPROVE_ROLES`/`TASK_APPROVE_ROLES` elsewhere in this app. A
+`BEFORE INSERT` trigger derives `organization_id` from the booking server-
+side (never trusts the client's value); a `BEFORE UPDATE` trigger re-pins
+it on every update so it can't be moved to a different org. Revision
+limits remain **"not decided yet"** (owner, 2026-12-17) and are
+deliberately not modeled — no count, no cap, nothing enforced.
 `square_webhook_events` (the raw delivery log, which can carry more
 payload detail than the modeled columns) is `owner`/`org_admin` only, as
 a debugging surface rather than a routine read. All of this is a

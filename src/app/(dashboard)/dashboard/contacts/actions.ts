@@ -128,3 +128,47 @@ export async function deleteContactMethodAction(formData: FormData) {
   revalidatePath(`/dashboard/contacts/${contactId}`);
   redirect(`/dashboard/contacts/${contactId}`);
 }
+
+/**
+ * Decision #7: mix_master_qc's RLS (owner/org_admin/division_manager
+ * only) is the real gate — mix_master_qc_insert's trigger-set
+ * organization_id enforces it is never raised as a plain permission-
+ * matrix error, mirroring updateTaskAction/updateReleaseItemAction's
+ * "surface the DB's own denial as-is" precedent.
+ */
+export async function markMixMasterDeliveredAction(formData: FormData) {
+  const { organizationId, userId } = await requireActiveOrgAndUser();
+  const contactId = requiredString(formData, "contact_id");
+  const bookingId = requiredString(formData, "booking_id");
+  const notes = optionalString(formData, "notes");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("mix_master_qc").upsert(
+    {
+      booking_id: bookingId,
+      organization_id: organizationId,
+      delivered_at: new Date().toISOString(),
+      delivered_by: userId,
+      notes,
+    },
+    { onConflict: "booking_id" },
+  );
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/dashboard/contacts/${contactId}`);
+  redirect(`/dashboard/contacts/${contactId}`);
+}
+
+export async function clearMixMasterDeliveredAction(formData: FormData) {
+  const contactId = requiredString(formData, "contact_id");
+  const bookingId = requiredString(formData, "booking_id");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("mix_master_qc").delete().eq("booking_id", bookingId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/dashboard/contacts/${contactId}`);
+  redirect(`/dashboard/contacts/${contactId}`);
+}

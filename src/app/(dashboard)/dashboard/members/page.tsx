@@ -4,6 +4,7 @@ import { getUserContext } from "@/lib/permissions/context";
 import { createClient } from "@/lib/supabase/server";
 import { canReadPayments } from "@/lib/permissions/roles";
 import {
+  getCreatorMembershipStatus,
   getMembershipStatus,
   MEMBERSHIP_ACTIVE_WINDOW_DAYS,
   MEMBERSHIP_DAILY_CAP_MINUTES,
@@ -57,17 +58,24 @@ export default async function MembersPage() {
   }
 
   const activeMemberIds: { contactId: string; lastPaymentDate: string | null }[] = [];
+  const activeCreatorMemberIds: { contactId: string; lastPaymentDate: string | null }[] = [];
   for (const [contactId, contactPayments] of paymentsByContact) {
     const status = getMembershipStatus(contactPayments);
     if (status.active) {
       activeMemberIds.push({ contactId, lastPaymentDate: status.lastPaymentDate });
     }
+    const creatorStatus = getCreatorMembershipStatus(contactPayments);
+    if (creatorStatus.active) {
+      activeCreatorMemberIds.push({ contactId, lastPaymentDate: creatorStatus.lastPaymentDate });
+    }
   }
 
   const contactIds = activeMemberIds.map((member) => member.contactId);
+  const creatorContactIds = activeCreatorMemberIds.map((member) => member.contactId);
+  const allMemberContactIds = Array.from(new Set([...contactIds, ...creatorContactIds]));
 
-  const { data: contacts, error: contactsError } = contactIds.length
-    ? await supabase.from("contacts").select("id, display_name").in("id", contactIds)
+  const { data: contacts, error: contactsError } = allMemberContactIds.length
+    ? await supabase.from("contacts").select("id, display_name").in("id", allMemberContactIds)
     : { data: [] as { id: string; display_name: string }[], error: null };
   if (contactsError) throw new Error(contactsError.message);
   const contactById = new Map((contacts ?? []).map((contact) => [contact.id, contact]));
@@ -147,6 +155,46 @@ export default async function MembersPage() {
           ) : (
             <p className="text-sm text-muted-foreground">
               No active Unlimited Members detected from synced payment history.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Active Creator Members</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Creator Membership / Personal Audio Engineer Plan, $250/month (decision #3, owner-
+            confirmed 2026-12-17 — the site&apos;s $200 listing for this tier is stale). Inferred
+            from a $250 USD payment within the last {MEMBERSHIP_ACTIVE_WINDOW_DAYS} days, same
+            approach as Unlimited Membership above. No daily usage cap is confirmed for this tier
+            beyond its price, so none is shown here.
+          </p>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {activeCreatorMemberIds.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {activeCreatorMemberIds.map(({ contactId, lastPaymentDate }) => {
+                const contact = contactById.get(contactId);
+                return (
+                  <li
+                    key={contactId}
+                    className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                  >
+                    <Link href={`/dashboard/contacts/${contactId}`} className="font-medium hover:underline">
+                      {contact?.display_name ?? "Unknown contact"}
+                    </Link>
+                    <span className="text-xs text-muted-foreground">
+                      Last payment:{" "}
+                      {lastPaymentDate ? new Date(lastPaymentDate).toLocaleDateString() : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No active Creator Members detected from synced payment history.
             </p>
           )}
         </CardContent>

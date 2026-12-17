@@ -469,8 +469,40 @@ record) — none of these should be guessed.
   email delivery for reminders (no email-sending integration exists
   anywhere in this app) and the 2027 recurring-scheduling-template
   engine (explicitly deferred by the owner, unchanged from decision
-  #31). Not yet merged to `claude/disco-os-foundation`, not deployed to
-  production — pending separate authorization.
+  #31). **Merged to `claude/disco-os-foundation` (2026-12-17)** — a clean
+  fast-forward, since the foundation branch had no commits of its own
+  since this branch was cut. Still not deployed to production; the
+  `FEATURE_RELEASE_PROGRAMME_CALENDAR` flag that gates the Release &
+  Programme Calendar / Master Calendar work stays off everywhere except
+  this branch's own Vercel Preview.
+
+**Phase 3 continuation (2026-12-17), owner-directed** — three small
+slices closing items the owner answered directly:
+- **Mix/Master QC sign-off**: the owner confirmed owner/org_admin/
+  division_manager has authority to mark a session delivered/complete
+  (decision #7); a new `mix_master_qc` table (1:1 keyed to the booking)
+  lets that role set do so, with every role that can see the session
+  able to see its delivery status. Revision limits remain "not decided
+  yet" and are deliberately not modeled.
+- **Creator Membership detection**: the owner confirmed $250/month is
+  the real price for the Creator Membership / Personal Audio Engineer
+  Plan (decision #3's stale-site-price question) — `/dashboard/members`
+  now detects it the same way as the existing $200 Unlimited Membership
+  card, no new schema.
+- **Membership owner-protection**: closed the RLS-layer gap decision #2
+  flagged when the team page shipped — an org_admin could still suspend,
+  change the roles of, or remove an existing owner's membership row at
+  the database layer (only *granting* `owner` was ever guarded). Now
+  symmetric with that existing guard.
+
+All three: live-RLS-verified against dev with throwaway fixtures,
+`npm run typecheck`/`lint`/`test` (62/62 unit tests)/`build` all pass.
+One caveat, reported honestly rather than hidden: the owner-protection
+fix's `DELETE` case uses the identical boolean expression as its tested
+`UPDATE` case, but couldn't be separately live-exercised this session —
+a destructive-SQL confirmation step timed out unanswered partway
+through verification. See `docs/DECISIONS_NEEDED.md` decisions #2/#3/#7
+and `docs/TESTING.md` for the full detail.
 
 ## Phase 4 — artist development (blocked)
 
