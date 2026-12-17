@@ -19,6 +19,18 @@ const TASK_STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+const PRIORITY_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+
+function isOverdue(dueDate: string | null, status: string): boolean {
+  if (!dueDate || status === "done" || status === "cancelled") return false;
+  return dueDate < new Date().toISOString().slice(0, 10);
+}
+
 export default async function ProjectDetailPage({
   params,
 }: {
@@ -43,7 +55,9 @@ export default async function ProjectDetailPage({
         .maybeSingle(),
       supabase
         .from("tasks")
-        .select("id, title, status, due_date")
+        .select(
+          "id, title, status, due_date, priority, is_milestone, blocked_reason, approval_required, approved_at",
+        )
         .eq("project_id", id)
         .order("created_at"),
     ]);
@@ -74,14 +88,43 @@ export default async function ProjectDetailPage({
               <Label htmlFor="description">Description</Label>
               <Textarea id="description" name="description" rows={4} defaultValue={project.description ?? ""} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="status">Status</Label>
-              <Select id="status" name="status" defaultValue={project.status}>
-                <option value="active">Active</option>
-                <option value="on_hold">On hold</option>
-                <option value="completed">Completed</option>
-                <option value="archived">Archived</option>
-              </Select>
+            <div className="flex gap-4">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="status">Status</Label>
+                <Select id="status" name="status" defaultValue={project.status}>
+                  <option value="active">Active</option>
+                  <option value="on_hold">On hold</option>
+                  <option value="completed">Completed</option>
+                  <option value="archived">Archived</option>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Can&apos;t be set to Completed while any task is still unresolved.
+                </p>
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="priority">Priority</Label>
+                <Select id="priority" name="priority" defaultValue={project.priority}>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </Select>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="start_date">Start date</Label>
+                <Input id="start_date" name="start_date" type="date" defaultValue={project.start_date ?? ""} />
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Label htmlFor="target_completion_date">Target completion date</Label>
+                <Input
+                  id="target_completion_date"
+                  name="target_completion_date"
+                  type="date"
+                  defaultValue={project.target_completion_date ?? ""}
+                />
+              </div>
             </div>
             <Button type="submit">Save changes</Button>
           </form>
@@ -108,20 +151,46 @@ export default async function ProjectDetailPage({
         <CardContent className="p-0">
           {tasks && tasks.length > 0 ? (
             <ul className="divide-y">
-              {tasks.map((task) => (
-                <li key={task.id}>
-                  <Link
-                    href={`/dashboard/projects/${project.id}/tasks/${task.id}`}
-                    className="flex items-center justify-between px-6 py-3 text-sm hover:bg-accent"
-                  >
-                    <span className="font-medium">{task.title}</span>
-                    <span className="flex items-center gap-3 text-muted-foreground">
-                      {task.due_date && <span>{task.due_date}</span>}
-                      <span>{TASK_STATUS_LABELS[task.status]}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {tasks.map((task) => {
+                const overdue = isOverdue(task.due_date, task.status);
+                const awaitingApproval =
+                  task.approval_required && !task.approved_at && task.status !== "done";
+                return (
+                  <li key={task.id}>
+                    <Link
+                      href={`/dashboard/projects/${project.id}/tasks/${task.id}`}
+                      className="flex items-center justify-between gap-3 px-6 py-3 text-sm hover:bg-accent"
+                    >
+                      <span className="flex items-center gap-2 font-medium">
+                        {task.is_milestone && <span title="Milestone">🏁</span>}
+                        {task.title}
+                      </span>
+                      <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
+                        <span className="rounded bg-muted px-1.5 py-0.5">
+                          {PRIORITY_LABELS[task.priority]}
+                        </span>
+                        {task.blocked_reason && (
+                          <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-destructive">
+                            Blocked
+                          </span>
+                        )}
+                        {awaitingApproval && (
+                          <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-600">
+                            Awaiting approval
+                          </span>
+                        )}
+                        {overdue && (
+                          <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-destructive">
+                            Overdue
+                          </span>
+                        )}
+                        {task.due_date && <span>{task.due_date}</span>}
+                        <span>{TASK_STATUS_LABELS[task.status]}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="px-6 py-4 text-sm text-muted-foreground">No tasks yet.</p>

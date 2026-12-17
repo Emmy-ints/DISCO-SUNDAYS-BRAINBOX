@@ -79,6 +79,29 @@ export default async function NewTaskPage({ params }: { params: Promise<{ id: st
                 <Input id="due_date" name="due_date" type="date" />
               </div>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="priority">Priority</Label>
+              <Select id="priority" name="priority" defaultValue="medium">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="blocked_reason">Blocked reason (optional)</Label>
+              <Input id="blocked_reason" name="blocked_reason" placeholder="e.g. waiting on asset approval" />
+            </div>
+            <div className="flex gap-6">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="is_milestone" />
+                Milestone
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="approval_required" />
+                Requires approval to complete
+              </label>
+            </div>
             <Button type="submit">Create task</Button>
           </form>
         </CardContent>

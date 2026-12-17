@@ -24,15 +24,30 @@ function optionalString(formData: FormData, key: string): string | null {
   return value || null;
 }
 
+function checkboxBool(formData: FormData, key: string): boolean {
+  return formData.get(key) === "on";
+}
+
 export async function createProjectAction(formData: FormData) {
   const { organizationId, userId } = await requireActiveOrgAndUser();
   const name = requiredString(formData, "name");
   const description = optionalString(formData, "description");
+  const priority = optionalString(formData, "priority") as Enums<"priority_level"> | null;
+  const startDate = optionalString(formData, "start_date");
+  const targetCompletionDate = optionalString(formData, "target_completion_date");
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("projects")
-    .insert({ organization_id: organizationId, name, description, created_by: userId })
+    .insert({
+      organization_id: organizationId,
+      name,
+      description,
+      priority: priority ?? undefined,
+      start_date: startDate,
+      target_completion_date: targetCompletionDate,
+      created_by: userId,
+    })
     .select("id")
     .single();
 
@@ -47,11 +62,21 @@ export async function updateProjectAction(formData: FormData) {
   const name = requiredString(formData, "name");
   const description = optionalString(formData, "description");
   const status = requiredString(formData, "status") as Enums<"project_status">;
+  const priority = requiredString(formData, "priority") as Enums<"priority_level">;
+  const startDate = optionalString(formData, "start_date");
+  const targetCompletionDate = optionalString(formData, "target_completion_date");
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("projects")
-    .update({ name, description, status })
+    .update({
+      name,
+      description,
+      status,
+      priority,
+      start_date: startDate,
+      target_completion_date: targetCompletionDate,
+    })
     .eq("id", projectId);
 
   if (error) throw new Error(error.message);
@@ -80,6 +105,10 @@ export async function createTaskAction(formData: FormData) {
   const description = optionalString(formData, "description");
   const assigneeId = optionalString(formData, "assignee_id");
   const dueDate = optionalString(formData, "due_date");
+  const priority = optionalString(formData, "priority") as Enums<"priority_level"> | null;
+  const isMilestone = checkboxBool(formData, "is_milestone");
+  const approvalRequired = checkboxBool(formData, "approval_required");
+  const blockedReason = optionalString(formData, "blocked_reason");
 
   const supabase = await createClient();
   // The tasks_set_org trigger overwrites organization_id from project_id
@@ -94,6 +123,10 @@ export async function createTaskAction(formData: FormData) {
       description,
       assignee_id: assigneeId,
       due_date: dueDate,
+      priority: priority ?? undefined,
+      is_milestone: isMilestone,
+      approval_required: approvalRequired,
+      blocked_reason: blockedReason,
       created_by: userId,
     })
     .select("id")
@@ -113,11 +146,31 @@ export async function updateTaskAction(formData: FormData) {
   const status = requiredString(formData, "status") as Enums<"task_status">;
   const assigneeId = optionalString(formData, "assignee_id");
   const dueDate = optionalString(formData, "due_date");
+  const priority = requiredString(formData, "priority") as Enums<"priority_level">;
+  const progress = Number(formData.get("progress") ?? 0);
+  const isMilestone = checkboxBool(formData, "is_milestone");
+  const approvalRequired = checkboxBool(formData, "approval_required");
+  const blockedReason = optionalString(formData, "blocked_reason");
 
   const supabase = await createClient();
+  // enforce_task_approval() raises a plain Postgres exception (not a
+  // permission-matrix-shaped error) when an unauthorized role tries to
+  // move an approval_required task to done — surfaced here as-is rather
+  // than swallowed, so the UI shows the DB's real denial reason.
   const { error } = await supabase
     .from("tasks")
-    .update({ title, description, status, assignee_id: assigneeId, due_date: dueDate })
+    .update({
+      title,
+      description,
+      status,
+      assignee_id: assigneeId,
+      due_date: dueDate,
+      priority,
+      progress,
+      is_milestone: isMilestone,
+      approval_required: approvalRequired,
+      blocked_reason: blockedReason,
+    })
     .eq("id", taskId);
 
   if (error) throw new Error(error.message);
@@ -138,4 +191,40 @@ export async function deleteTaskAction(formData: FormData) {
 
   revalidatePath(`/dashboard/projects/${projectId}`);
   redirect(`/dashboard/projects/${projectId}`);
+}
+
+export async function createTaskDependencyAction(formData: FormData) {
+  const { organizationId } = await requireActiveOrgAndUser();
+  const taskId = requiredString(formData, "task_id");
+  const projectId = requiredString(formData, "project_id");
+  const dependsOnTaskId = requiredString(formData, "depends_on_task_id");
+
+  const supabase = await createClient();
+  // set_task_dependency_org() raises a plain Postgres exception when the
+  // two tasks don't belong to the same organization or the self-dependency
+  // check constraint is violated — surfaced here as-is.
+  const { error } = await supabase.from("task_dependencies").insert({
+    organization_id: organizationId,
+    task_id: taskId,
+    depends_on_task_id: dependsOnTaskId,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/dashboard/projects/${projectId}/tasks/${taskId}`);
+  redirect(`/dashboard/projects/${projectId}/tasks/${taskId}`);
+}
+
+export async function deleteTaskDependencyAction(formData: FormData) {
+  const dependencyId = requiredString(formData, "dependency_id");
+  const taskId = requiredString(formData, "task_id");
+  const projectId = requiredString(formData, "project_id");
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_dependencies").delete().eq("id", dependencyId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/dashboard/projects/${projectId}/tasks/${taskId}`);
+  redirect(`/dashboard/projects/${projectId}/tasks/${taskId}`);
 }
