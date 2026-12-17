@@ -6,6 +6,7 @@ import { signOutAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { OrgSwitcher } from "@/components/org-switcher";
 import { MfaReminderBanner } from "@/components/mfa/mfa-reminder-banner";
+import { isReleaseCalendarEnabled } from "@/lib/feature-flags";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const context = await getUserContext();
@@ -46,6 +47,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Link href="/dashboard/calendar" className="hover:underline">
             Calendar
           </Link>
+          {isReleaseCalendarEnabled() && (
+            <Link href="/dashboard/releases" className="hover:underline">
+              Releases
+            </Link>
+          )}
           <Link href="/dashboard/bookings" className="hover:underline">
             Bookings
           </Link>

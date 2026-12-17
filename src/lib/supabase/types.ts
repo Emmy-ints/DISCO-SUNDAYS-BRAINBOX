@@ -658,6 +658,105 @@ export type Database = {
           },
         ]
       }
+      release_programme_items: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          division_id: string | null
+          id: string
+          item_type: Database["public"]["Enums"]["release_item_type"]
+          notes: string | null
+          organization_id: string
+          owner_user_id: string | null
+          planned_at: string | null
+          related_contact_id: string | null
+          related_project_id: string | null
+          status: Database["public"]["Enums"]["release_item_status"]
+          target_platforms: string[]
+          time_zone: string
+          title: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          division_id?: string | null
+          id?: string
+          item_type: Database["public"]["Enums"]["release_item_type"]
+          notes?: string | null
+          organization_id: string
+          owner_user_id?: string | null
+          planned_at?: string | null
+          related_contact_id?: string | null
+          related_project_id?: string | null
+          status?: Database["public"]["Enums"]["release_item_status"]
+          target_platforms?: string[]
+          time_zone?: string
+          title: string
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          division_id?: string | null
+          id?: string
+          item_type?: Database["public"]["Enums"]["release_item_type"]
+          notes?: string | null
+          organization_id?: string
+          owner_user_id?: string | null
+          planned_at?: string | null
+          related_contact_id?: string | null
+          related_project_id?: string | null
+          status?: Database["public"]["Enums"]["release_item_status"]
+          target_platforms?: string[]
+          time_zone?: string
+          title?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "release_programme_items_division_id_fkey"
+            columns: ["division_id"]
+            isOneToOne: false
+            referencedRelation: "divisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "release_programme_items_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "release_programme_items_related_contact_id_fkey"
+            columns: ["related_contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "release_programme_items_related_project_id_fkey"
+            columns: ["related_project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       square_locations: {
         Row: {
           created_at: string
@@ -907,6 +1006,22 @@ export type Database = {
         | "artist"
       membership_status: "invited" | "active" | "suspended"
       project_status: "active" | "on_hold" | "completed" | "archived"
+      release_item_status:
+        | "draft"
+        | "planned"
+        | "awaiting_approval"
+        | "scheduled"
+        | "ready"
+        | "published"
+        | "postponed"
+        | "cancelled"
+      release_item_type:
+        | "music_release"
+        | "video_premiere"
+        | "social_content"
+        | "radio_programming"
+        | "live_event"
+        | "company_announcement"
       task_status: "todo" | "in_progress" | "done" | "cancelled"
     }
     CompositeTypes: {
@@ -1056,6 +1171,24 @@ export const Constants = {
       ],
       membership_status: ["invited", "active", "suspended"],
       project_status: ["active", "on_hold", "completed", "archived"],
+      release_item_status: [
+        "draft",
+        "planned",
+        "awaiting_approval",
+        "scheduled",
+        "ready",
+        "published",
+        "postponed",
+        "cancelled",
+      ],
+      release_item_type: [
+        "music_release",
+        "video_premiere",
+        "social_content",
+        "radio_programming",
+        "live_event",
+        "company_announcement",
+      ],
       task_status: ["todo", "in_progress", "done", "cancelled"],
     },
   },

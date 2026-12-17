@@ -365,6 +365,88 @@ policy itself remains undecided), and actually taking/managing
 bookings/payments in this app (by design — Square stays the system of
 record) — none of these should be guessed.
 
+- **Release & Programme Calendar is now built and live-verified (2026-12-17,
+  owner-directed, decision #31)**: `/dashboard/releases`, additive and
+  isolated on `claude/release-programme-calendar` from the current tip of
+  `claude/disco-os-foundation`, behind a new server-only flag
+  (`FEATURE_RELEASE_PROGRAMME_CALENDAR`). One new table,
+  `release_programme_items` (music releases, video premieres, social
+  content, radio programming, live events, company announcements), with
+  an 8-value status enum (`draft`→`planned`→`awaiting_approval`→
+  `scheduled`/`ready`/`published`, plus `postponed`/`cancelled`), a
+  database-level approval gate (`enforce_release_item_approval` — status
+  can't leave `awaiting_approval` into `scheduled`/`ready`/`published`
+  without `owner`/`org_admin`/`division_manager`), cross-org link
+  validation (`validate_release_item_links`), full audit-log coverage
+  (same `SECURITY DEFINER` pattern as every other audited table), and
+  notification fan-out to every qualifying approver on submission for
+  approval. The existing main calendar (`src/app/(dashboard)/dashboard/
+  calendar/page.tsx`) was extended **additively only** — a second,
+  flag-gated query merged into the same day grid, bucketed by each
+  item's own IANA time zone (`America/New_York` default, user-selectable
+  per item) via a dependency-free `Intl.DateTimeFormat` round-trip
+  helper (`releases/timezone.ts`) — no date library was installed, and
+  none exists anywhere else in this app either. Scheduling-conflict
+  detection (`releases/conflicts.ts`) is same-calendar-day only, shown as
+  a non-blocking advisory, never auto-modifying anything — `bookings` has
+  no end-time column anywhere in the schema, so true minute-level overlap
+  detection isn't possible without new infrastructure this slice didn't
+  introduce, and that limitation is stated in the UI, not hidden.
+  Milestones/assets/promotional timelines are deliberately **not** a new
+  sub-table — a release item links `related_project_id` to an ordinary
+  Project and tracks each deadline as an ordinary Task, reusing Phase 2's
+  existing module instead of duplicating it. Publishing & Sync Licensing
+  stays unselectable for new items (the division picker only lists
+  `enabled = true` divisions) without inventing a new per-division
+  workflow-lock mechanism. **Explicitly deferred to a follow-up slice,
+  per the owner's own instruction**: the 2027 recurring-scheduling-
+  template engine. **Explicitly deferred as new infrastructure outside
+  this slice's scope**: time-based reminders (no cron/scheduled-job
+  infrastructure exists anywhere yet — see Phase 7) and calendar sharing
+  with non-member collaborators. Live-RLS-verified against dev with
+  throwaway fixtures (role-based insert/select/delete denial, cross-org
+  isolation, the approval trigger's denial/allowal, cross-org link
+  denial, notification fan-out correctness) and browser-E2E-verified
+  (`tests/e2e/releases.spec.ts`: create → timezone-correct round-trip
+  display on both the detail page and the zone-abbreviated list view →
+  type filtering → appears on the main calendar in the right month only
+  → approval workflow → same-org unauthorized-role denial → cross-org
+  404). Full suite re-run twice: 19/24 and 19/27 passing (test count
+  differs only because this run included the two MFA-dependent specs the
+  first one also hit) — the only failures both times are the same five
+  pre-existing, already-documented sandbox-only TOTP-enrollment and
+  `updateUser` proxy quirks seen on every prior run in this project,
+  nothing new. `npm run typecheck`/`lint`/`test` (59/59 unit tests,
+  including new timezone-formatting coverage)/`build` all pass. See
+  `docs/DECISIONS_NEEDED.md` decision #31, `docs/FEATURE_REGISTER.md`,
+  `docs/PERMISSION_MATRIX.md`, and `docs/TESTING.md` for the full detail.
+  **Calendar technology decision (owner-directed, 2026-12-17)**: evaluated
+  Schedule-X, React Big Calendar, FullCalendar, and cal.com/"cal.diy"
+  against this app's actual architecture (Next.js 16 + React 19, 100%
+  React-Server-Component dashboard pages — only 9 of 88 `.ts(x)` files are
+  client components at all, every mutation is a plain form → Server
+  Action, no client-side calendar state or drag/resize interaction exists
+  anywhere in the app) and decided **against adopting any of them**: all
+  four are client-rendered, state-heavy components built around
+  drag-to-reschedule/resize UX this app has no precedent for anywhere,
+  FullCalendar's richer views are gated behind a commercial Premium
+  license, and cal.com/"cal.diy" is a full scheduling product (parts
+  AGPL-licensed), not a component library — none of the four would remove
+  any of the actually-hand-built work (RLS, permissions, conflict
+  detection, approval workflow, notifications), so adopting one would only
+  buy richer interaction at the cost of a second UI paradigm alongside the
+  other 95% of the app. Extended the existing server-rendered calendar
+  grid instead — zero new dependencies, zero licensing cost.
+- **Not yet built, pending the owner's "Master Calendar" scope expansion
+  (2026-12-17)**: a unified Master Calendar view across tasks/releases/
+  bookings/radio/live events; project/task priority, dependencies,
+  progress tracking, and milestone modeling; a real (cron-backed)
+  deadline-reminder and escalation engine, since no scheduled-job
+  infrastructure exists anywhere in this app yet (tracked under Phase 7
+  below); and an accountability/overdue-work management dashboard. See
+  the architecture proposal recorded against this request for the
+  phased plan.
+
 ## Phase 4 — artist development (blocked)
 
 Blocked on eligibility criteria, plan structure, booking limits, milestone

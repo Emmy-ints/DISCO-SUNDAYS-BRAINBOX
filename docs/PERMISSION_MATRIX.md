@@ -169,6 +169,29 @@ through the existing `tasks_select` RLS policy (every role except
 `client`/`artist` — see "Projects + tasks" above), so a `client` or
 `artist` sees an empty calendar, same as the projects/tasks list pages.
 
+## Release & Programme Calendar (decision #31)
+
+New table `release_programme_items`, behind `FEATURE_RELEASE_PROGRAMME_CALENDAR`.
+`owner`/`org_admin`/`division_manager`/`staff`/`finance`/`contractor` can
+read and write (`RELEASE_READ_WRITE_ROLES`, same set as "Projects / tasks"
+above); only `owner`/`org_admin` can delete; `client`/`artist` have no
+access at all, same as every other internal-work table. A new, narrower
+permission not shared by any other feature — `RELEASE_APPROVE_ROLES`
+(`owner`/`org_admin`/`division_manager`) — governs moving status out of
+`awaiting_approval`, enforced by a `BEFORE UPDATE` trigger
+(`enforce_release_item_approval`) at the database layer, not only hidden
+in the UI: a `staff`/`finance`/`contractor` update that tries this
+transition is rejected outright. A second trigger
+(`validate_release_item_links`) rejects linking `related_project_id`/
+`related_contact_id` to a record in a different organization, defense in
+depth on top of each table's own RLS. The main calendar
+(`/dashboard/calendar`) reads this table too, flag-gated, through the same
+RLS — no separate policy for the calendar integration itself. See
+`docs/DECISIONS_NEEDED.md` decision #31 and `docs/TESTING.md` for the live
+RLS verification (role-based insert/select/delete denial, cross-tenant
+isolation, approval-trigger denial/allowal, cross-org link-validation
+denial, notification fan-out to the correct approver set).
+
 ## Open for later phases
 
 - Fine-grained scoping once division-specific tables exist (e.g. a

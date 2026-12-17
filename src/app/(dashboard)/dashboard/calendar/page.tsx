@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUserContext } from "@/lib/permissions/context";
 import { createClient } from "@/lib/supabase/server";
+import { isReleaseCalendarEnabled } from "@/lib/feature-flags";
+import { localDateKey } from "../releases/timezone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -80,6 +82,41 @@ export default async function CalendarPage({
     tasksByDate.set(task.due_date, list);
   }
 
+  // Release & Programme Calendar integration (additive, flag-gated): a
+  // second, independent query merged into the same grid, rather than a
+  // second calendar. When the flag is off, this block is skipped entirely
+  // and the page's behavior is unchanged from before this feature existed.
+  const releaseItemsByDate = new Map<string, { id: string; title: string }[]>();
+  if (isReleaseCalendarEnabled()) {
+    // Widen the UTC fetch window by a day on each side, since a release
+    // item's own time_zone can place its local calendar day one day away
+    // from its UTC instant — bucketing below by that local day naturally
+    // discards anything outside the actual visible grid.
+    const releaseWindowStart = new Date(`${gridStart}T00:00:00Z`);
+    releaseWindowStart.setUTCDate(releaseWindowStart.getUTCDate() - 1);
+    const releaseWindowEnd = new Date(`${gridEnd}T00:00:00Z`);
+    releaseWindowEnd.setUTCDate(releaseWindowEnd.getUTCDate() + 1);
+
+    const { data: releaseItems, error: releaseError } = await supabase
+      .from("release_programme_items")
+      .select("id, title, planned_at, time_zone")
+      .eq("organization_id", active.organization_id)
+      .neq("status", "cancelled")
+      .not("planned_at", "is", null)
+      .gte("planned_at", releaseWindowStart.toISOString())
+      .lte("planned_at", releaseWindowEnd.toISOString());
+
+    if (releaseError) throw new Error(releaseError.message);
+
+    for (const item of releaseItems ?? []) {
+      if (!item.planned_at) continue;
+      const key = localDateKey(item.planned_at, item.time_zone);
+      const list = releaseItemsByDate.get(key) ?? [];
+      list.push({ id: item.id, title: item.title });
+      releaseItemsByDate.set(key, list);
+    }
+  }
+
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     month: "long",
     year: "numeric",
@@ -136,6 +173,16 @@ export default async function CalendarPage({
                       title={task.title}
                     >
                       {task.title}
+                    </Link>
+                  ))}
+                  {(releaseItemsByDate.get(iso) ?? []).map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/dashboard/releases/${item.id}`}
+                      className="truncate rounded bg-primary/20 px-1 py-0.5 text-xs hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
                     </Link>
                   ))}
                 </div>

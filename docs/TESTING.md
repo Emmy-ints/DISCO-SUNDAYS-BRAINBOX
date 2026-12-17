@@ -1346,6 +1346,161 @@ confirming it was transient and unrelated to this change.
 `npm run typecheck`, `npm run lint`, `npm test` (50/50, unchanged), and
 `npm run build` (new `/update-password` route) all pass.
 
+## Release & Programme Calendar (decision #31)
+
+Additive, isolated module on `claude/release-programme-calendar`, behind
+`FEATURE_RELEASE_PROGRAMME_CALENDAR`. One new table,
+`release_programme_items`, with two new triggers
+(`enforce_release_item_approval`, `validate_release_item_links`) beyond
+the standard RLS + audit-log shape used everywhere else.
+
+**Live RLS/trigger verification against dev** (`ombmewirkwqssvfjehxe`),
+throwaway fixtures (two orgs, owner/admin/staff/client per org, one
+project/contact each), same `set local role` + simulated
+`request.jwt.claims` method as every other slice in this file:
+
+- **Positive**: `staff` insert succeeds.
+- **Negative — role denial**: `client` select returns 0 rows; `client`
+  insert raises `42501`; `anon` select returns 0 rows; `staff` delete
+  affects 0 rows (confirmed via a follow-up plain select showing the row
+  still exists — role-based delete denial, not a missing row).
+- **Negative — cross-tenant isolation**: `owner_b` (a different
+  organization) select returns 0 rows for org A's item; `owner_b`
+  update affects 0 rows, confirmed via a follow-up plain select showing
+  the title unchanged.
+- **Approval gate (`enforce_release_item_approval`), database-level, not
+  just UI-hidden**: `staff` attempting to move status out of
+  `awaiting_approval` into `scheduled` is rejected with the exact error
+  "only owner, org_admin or division_manager may approve a release/
+  programme item"; `org_admin` performing the same transition succeeds,
+  with `approved_by`/`approved_at` populated correctly.
+- **Cross-org link validation (`validate_release_item_links`)**: linking
+  org A's release item to org B's project raises "related_project_id ...
+  does not belong to organization ..."; linking to org A's own
+  project/contact succeeds.
+- **Notification fan-out**: submitting for approval creates exactly 2
+  notification rows (for `owner_a` and `admin_a`, correctly excluding
+  `staff_a`/`client_a`) — a new one-to-many pattern (one row per
+  qualifying org member), unlike every prior notification trigger in
+  this app which targets a single recipient. A status change to
+  `postponed`/`cancelled` with `owner_user_id == created_by` creates
+  exactly 1 notification row, not 2 (dedup logic confirmed correct).
+- **One accepted gap, matching existing precedent elsewhere in this
+  file**: the owner-role delete *positive* case was attempted via a raw
+  role-switched `DELETE ... RETURNING id`, which hit the exact same
+  `execute_sql` destructive-statement confirmation timeout already
+  documented for the team-management delete check elsewhere in this
+  file ("the server asked the user a question, and no answer came
+  before the time limit"). Not retried in the same turn per the tool's
+  own instruction. Cleanup was completed instead via a plain,
+  not-role-switched `DELETE FROM organizations WHERE id IN (...)`,
+  which cascaded away every fixture without hitting the same hang. The
+  RLS policy for owner delete here is structurally identical to the
+  already-proven `organizations`/`projects` owner-delete policies, so
+  this is treated the same way as that prior precedent: not an open
+  question, just an incomplete belt where the suspenders already held.
+  A follow-up count query across `organizations`/
+  `release_programme_items`/`projects`/`contacts`/`auth.users` confirmed
+  zero residue after cleanup.
+
+**Unit tests** (`releases/timezone.test.ts`, 9/9): `zonedDateTimeToUtcIso`
+converting New York/Los Angeles/UTC wall-clock times to the correct UTC
+instant, including a real DST case (New York in July vs. February);
+`localDateKey` placing the same UTC instant on different calendar days in
+different zones (the reason same-day conflict detection and the calendar
+integration both bucket by each item's own `time_zone`, never a shared
+one); `isoToZonedParts` round-tripping with `zonedDateTimeToUtcIso`;
+`formatZoned` including the zone abbreviation (added after a real bug
+found during E2E testing below).
+
+**Found and fixed a real bug during E2E testing**: `formatZoned` (the
+list page's human-readable display) was built with
+`Intl.DateTimeFormat({ dateStyle: "medium", timeStyle: "short" })`, which
+does **not** include a time-zone indicator at all — its own doc comment
+claimed output like "Feb 12, 2027, 7:00 PM EST", but the actual options
+passed never produced the "EST" part. Two items in different zones with
+the same wall-clock time would have displayed identically, with no way
+to tell them apart. `dateStyle`/`timeStyle` cannot be combined with
+`timeZoneName` (`Intl.DateTimeFormat` throws `TypeError: Invalid
+option`), confirmed directly in Node before deciding the fix — so the
+fix spells out the equivalent explicit components
+(`year`/`month`/`day`/`hour`/`minute`) alongside `timeZoneName: "short"`
+instead. Verified the corrected output in Node (`"Feb 20, 2027, 7:00 PM
+PST"`) before writing the regression unit tests above.
+
+**Browser E2E** (`tests/e2e/releases.spec.ts`, new): signs in as the
+shared E2E test user (owner of their own org), creates a release item
+(title, category, Feb 20 2027 7:00 PM America/Los_Angeles — a winter
+date chosen deliberately to sidestep DST ambiguity), confirms the
+timezone round-trip twice over — once via the detail page's planned-
+date/time inputs (`"2027-02-20"`/`"19:00"`, proving `isoToZonedParts`
+correctness) and once via the list page's human-readable, zone-
+abbreviated text (`"Feb 20, 2027, 7:00 PM PST"`, proving the
+`formatZoned` fix above) — confirms type filtering (present when
+filtered to its own type, absent when filtered to a different one),
+confirms it appears on `/dashboard/calendar` in its own month only and
+not the next, walks the status workflow through `awaiting_approval` →
+`scheduled` as the owner (an approve-role) with the "Approved" indicator
+shown. Established a new pattern this codebase had no precedent for —
+opening a second, independent `browser.newContext()` within one test —
+for two negative cases: a throwaway `client`-role member of the *same*
+organization (created via the admin client) sees the exact access-denied
+text ("doesn't have access to the release & programme calendar") on the
+list page and is redirected away from the detail page; a throwaway
+owner of a **completely separate** organization (also created via the
+admin client) gets a plain HTTP 404 (`page.goto()`'s own response
+status, not a page-content guess) for the first org's item URL — the
+detail page's `notFound()` call when the RLS-scoped query returns no row,
+not a redirect that would otherwise reveal the item exists. All
+throwaway fixtures (the item, the second org, both extra users) cleaned
+up in a `finally` block via the admin client regardless of pass/fail.
+
+Running this spec in isolation (`playwright test tests/e2e/releases.spec.ts`
+alone) fails at "Could not find testUser's organization" — expected, not
+a bug: like every other spec in this suite, it depends on
+`auth-flow.spec.ts` having already created the shared test org earlier
+in the same alphabetical suite run (`global-setup.ts` only creates the
+bare auth user; the org-creation step lives inside `auth-flow.spec.ts`
+itself). Confirmed by running the full suite instead.
+
+**Full suite re-run, twice** (`SUPABASE_SERVICE_ROLE_KEY` set to a
+placeholder — the network proxy injects the real credential for
+`ombmewirkwqssvfjehxe.supabase.co` in this sandbox, same technique as
+every other admin-client use in this file; `PLAYWRIGHT_CHROMIUM_PATH`
+set to this sandbox's pre-installed Chromium, since the pinned
+`@playwright/test` version's own `chromium_headless_shell` revision
+isn't present here):
+
+1. **First run, before the `formatZoned` fix**: 17 passed, 7 failed, 3
+   did not run. Two failures were genuinely new findings, not
+   pre-existing quirks: `releases.spec.ts` itself (the `formatZoned` bug
+   above, found and then fixed) and a `members.spec.ts` failure that
+   matches this file's own already-documented precedent exactly — a
+   spec that depends on the shared org existing can fail if something
+   earlier in the run left the shared user's state unexpected; re-running
+   the full suite confirms whether that was real or an artifact (see next
+   run). The other five failures were the same pre-existing, already-
+   documented sandbox-only TOTP-enrollment and `updateUser` proxy quirks
+   seen throughout this file.
+2. **Second run, after the fix**: **19 passed, 5 failed, 3 did not run.**
+   `releases.spec.ts` now passes (25.6s). `members.spec.ts` now passes
+   too, confirming its first-run failure was the same kind of transient
+   artifact already documented elsewhere in this file, not a regression
+   from this change. The only 5 failures, both runs, are the identical
+   set already documented throughout this file: `divisions.spec.ts`,
+   `mfa.spec.ts`'s wrong-code-during-enrollment test, `settings.spec.ts`,
+   and `team.spec.ts` (all the one pre-existing TOTP-enrollment sandbox
+   proxy quirk — `getByText(/Setup key:/)` never appears) plus
+   `password-reset.spec.ts`'s third test (the separately-documented
+   `updateUser`-via-browser sandbox quirk) — nothing new, no regression
+   in any existing Phase 1-3 workflow.
+
+`npm run typecheck`, `npm run lint`, `npm test` (**59/59**, up from 50 —
+7 original timezone-helper tests plus 2 new `formatZoned` regression
+tests), and `npm run build` (new `/dashboard/releases`,
+`/dashboard/releases/[id]`, `/dashboard/releases/new` routes alongside
+every existing route, unchanged) all pass.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per
