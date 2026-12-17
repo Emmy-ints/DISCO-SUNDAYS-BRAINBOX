@@ -201,8 +201,21 @@ infrastructure only**:
   studio division site) and a live, verified Square API connection
   (merchant `MLY8PKVN9PH8E`, 2 locations). Decision #4 (Crash Test) has
   its price confirmed ($75/1hr) but booking rules are still open.
-  Decisions #6 (Stems) and #8 (Artist releases) are confirmed real but
-  **explicitly deferred by the owner** — do not build toward these yet.
+  **Decisions #6 (Stems) and #8 (Artist releases) are now resolved
+  (2026-12-17)**, revisited and answered by the owner (previously
+  "handle later") — ahead of either phase's work actually starting;
+  nothing built yet, this just pre-records the policy. Stems:
+  inclusion is configurable per session; format is zipped WAV; same-
+  day delivery; accessible to the client plus internal staff who
+  worked on the session; access to already-delivered stems never
+  expires with membership status. Artist releases: required metadata
+  is title/artist/genre/ISRC/release date/cover art; rights checks are
+  a real staff review for sample/cover-song issues, not just a self-
+  attestation; approval roles are `owner`/`org_admin`/
+  `division_manager`, matching `RELEASE_APPROVE_ROLES`/
+  `TASK_APPROVE_ROLES`; distribution is manual via an existing
+  distributor's own dashboard, no API integration. See
+  `docs/DECISIONS_NEEDED.md` decisions #6 and #8.
 - A separate **production Supabase project** (`disco-os-production`,
   `gvpbotxdhpoprenguvqr`, us-east-1) now exists with the full Phase
   1–2 schema replicated and RLS-verified-clean (decision #15,
@@ -524,10 +537,20 @@ owner-protection slice's throwaway fixtures were cleaned up with a
 zero-residue confirmation. See `docs/DECISIONS_NEEDED.md` decision #4
 and `docs/TESTING.md` for detail.
 
-## Phase 4 — artist development (blocked)
+## Phase 4 — artist development (not started — decisions resolved)
 
-Blocked on eligibility criteria, plan structure, booking limits, milestone
-and release-approval rules.
+All of this phase's blocking decisions are now resolved, nothing built
+yet. **Eligibility/plan structure/booking limits (decision #5,
+resolved 2026-12-16)**: Artist Development is a one-time $100 Square-
+checkout enrollment, no experience requirement, no milestone structure
+or review cycle to track (confirmed nothing exists to track);
+separately, Unlimited Members can book three free member-only session
+types ("1 Hour Artist Development Session," "2 Hour Artist Development
+Session," "2 Hour Course Training Session") as a membership perk, not
+an Artist Development enrollment benefit. **Release-approval rules
+(decision #8, resolved 2026-12-17)**: see the Phase 3 note above —
+metadata, rights-check, approval-role, and distribution-path policy
+for artist releases.
 
 ## Phase 5 — radio & digital media (not started — decisions resolved)
 
