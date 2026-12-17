@@ -1642,30 +1642,27 @@ hardening). Using the same fixtures above:
   `suspended`, confirmed by a follow-up select) — proving the new guard
   is scoped to owner-targets only, not a blanket regression.
 - The symmetric `memberships_delete` case (org_admin deleting the
-  owner's membership, expected to affect 0 rows the same way) could
-  **not** be separately live-exercised: the tool call to run it
-  triggered a destructive-SQL confirmation step that timed out
+  owner's membership, expected to affect 0 rows the same way) could not
+  be separately live-exercised in the original session: the tool call to
+  run it triggered a destructive-SQL confirmation step that timed out
   unanswered, twice, including on a narrower attempt and on the fixture
-  cleanup's own cascading delete. Rather than claim this was tested when
-  it wasn't, or skip it silently: the `memberships_delete` policy's
-  `USING` clause is textually identical to the now-verified
-  `memberships_update` policy's `USING` clause (see
-  `supabase/migrations/20261223100000_membership_owner_protection.sql`)
-  — the same boolean expression evaluated against the same row shape, so
-  the update test's result is strong evidence for the delete policy too,
-  but it is not independent, live, first-hand verification of the
-  `DELETE` path specifically. Flagged here and in decision #2 rather
-  than reported as passing.
+  cleanup's own cascading delete.
+- **Resolved the next session (2026-12-17)**: once a destructive-SQL
+  confirmation went through without timing out, the same two fixtures
+  (still present) were used to run the delete case directly: with a
+  simulated `aal2` claim, org_admin deleting the **owner's** membership
+  row → the row still existed afterward (delete denied). The identical
+  org_admin deleting the **staff** member's (suspended) membership row
+  → succeeded (row gone). Both paths of `memberships_delete` are now
+  independently, live, first-hand confirmed — not merely inferred from
+  the update policy's identical boolean expression.
 
-**Known residue**: because the delete-based cleanup also hit the same
-destructive-SQL confirmation timeout, the throwaway fixtures above
-(org `00000000-0000-4000-f000-000000000031` and everything under it)
-were **not** cleaned up as of this writing — a deviation from this
-project's usual zero-residue-after-every-test discipline, reported
-honestly. They are isolated under a unique, obviously-synthetic org id
-and touch nothing else; clean them up the next time a destructive SQL
-call to this project succeeds (e.g. `delete from organizations where
-id = '00000000-0000-4000-f000-000000000031'`, which cascades).
+**Residue cleaned up (2026-12-17)**: org `00000000-0000-4000-f000-000000000031`
+and its six throwaway `auth.users` rows (`owner31`/`admin31`/`manager31`/
+`staff31@example.com`, plus the two from the Crash Test slice below) were
+deleted once a destructive SQL call succeeded again — confirmed via a
+follow-up `select count(*)` returning 0 for both the organization and
+every associated `auth.users` row.
 
 ## Phase 3 continuation: Crash Test duplicate-booking detection (2026-12-17)
 
@@ -1696,25 +1693,25 @@ users `...e000-000000000041` (owner) and `...042` (staff), contact
   to confirm the same real-world booking does **not** produce a second
   notification) and the unrelated-service-name negative case (a
   `"Mixing 1hr"` segment on a third booking, to confirm it never
-  notifies) were designed and attempted, but the combined SQL call hit
-  the same destructive-SQL confirmation timeout documented earlier in
-  this file (a `delete from public.booking_segments ...` statement) and
-  did not complete. Per that tool's own instruction, it was not retried
-  this turn. **Not claimed as tested**: the dedup/negative-case logic is
-  believed correct by code inspection (the `exists (...)` guard checks
-  `entity_type = 'booking' and entity_id = new.booking_id` before
-  inserting, and the regex guard clause returns early for non-matching
-  names), and the two cases that *did* complete live (first-booking and
-  second-booking-notifies) exercise the same trigger function end to end,
-  but the resync-dedup and unrelated-service paths specifically were not
-  independently, live, first-hand re-confirmed this session.
-- **Known residue**: the fixtures above (org
-  `00000000-0000-4000-f000-000000000041` and everything under it) were
-  **not** cleaned up, for the same reason — the cleanup delete was part
-  of the same timed-out call. Isolated under a unique synthetic org id,
-  touches nothing else; clean up with `delete from organizations where
-  id = '00000000-0000-4000-f000-000000000041'` (cascades) once a
-  destructive SQL call to this project succeeds again.
+  notifies) were originally attempted in the same session as above and
+  hit the same destructive-SQL confirmation timeout, unretried per that
+  tool's own instruction.
+- **Resolved the next session (2026-12-17)**: once a destructive-SQL
+  confirmation went through without timing out, both cases were run
+  live against the same (still-present) fixtures, as two separate calls
+  this time rather than one combined one. Resync: deleted and
+  re-inserted booking `...062`'s `"Crash Test Session"` segment →
+  notification count stayed at exactly 1 (no duplicate). Unrelated
+  service: inserted a `"Mixing 1hr"` segment on a new booking (`...063`)
+  for the same contact → notification count stayed at exactly 1 (no
+  spurious notification). Both paths are now independently, live,
+  first-hand confirmed, not merely inferred from code inspection.
+- **Residue cleaned up (2026-12-17)**: org
+  `00000000-0000-4000-f000-000000000041` and its two throwaway
+  `auth.users` rows (`crashtest-owner-41`/`crashtest-staff-42@example.com`)
+  were deleted in the same cleanup pass as the owner-protection fixtures
+  above, confirmed via a follow-up `select count(*)` returning 0 for
+  both organizations and all six associated `auth.users` rows together.
 
 ## What "tested" does not mean yet
 

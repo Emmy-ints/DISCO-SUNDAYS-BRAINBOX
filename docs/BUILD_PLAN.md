@@ -497,12 +497,12 @@ slices closing items the owner answered directly:
 
 All three: live-RLS-verified against dev with throwaway fixtures,
 `npm run typecheck`/`lint`/`test` (62/62 unit tests)/`build` all pass.
-One caveat, reported honestly rather than hidden: the owner-protection
-fix's `DELETE` case uses the identical boolean expression as its tested
-`UPDATE` case, but couldn't be separately live-exercised this session —
-a destructive-SQL confirmation step timed out unanswered partway
-through verification. See `docs/DECISIONS_NEEDED.md` decisions #2/#3/#7
-and `docs/TESTING.md` for the full detail.
+The owner-protection fix's `DELETE` case initially couldn't be separately
+live-exercised (a destructive-SQL confirmation step timed out unanswered
+partway through verification) but was independently confirmed the next
+session once a destructive-SQL confirmation went through cleanly — see
+`docs/DECISIONS_NEEDED.md` decisions #2/#3/#7 and `docs/TESTING.md` for
+the full detail.
 
 **Phase 3 continuation, part 2 (2026-12-17) — Crash Test duplicate-booking
 detection**: the one-per-artist rule itself was already confirmed
@@ -513,14 +513,16 @@ not enforcement — this app cannot reject or cancel a Square booking
 `booking_segments` insert notifies the org's owner/org_admin/
 division_manager via the existing `notifications` table the moment a
 second Crash-Test-classified booking syncs in for a contact who already
-has one. Zero new tables. Live-verified (first booking → no notification;
-second → exactly one, correctly addressed to the owner only); the resync-
-dedup and unrelated-service-name negative cases were designed and
-migrated but not independently re-verified this session — the same
-destructive-SQL confirmation timeout hit again partway through. Full
-regression (`typecheck`/`lint`/`test` 62/62/`build`) passes. See
-`docs/DECISIONS_NEEDED.md` decision #4 and `docs/TESTING.md` for detail,
-including the un-cleaned-up throwaway fixtures left from this gap.
+has one. Zero new tables. Live-verified: first booking → no notification;
+second → exactly one, correctly addressed to the owner only; resync of
+the same booking → no duplicate notification; an unrelated service name
+→ no spurious notification. All four cases independently confirmed (the
+latter two in a follow-up session once a destructive-SQL confirmation
+that had timed out went through cleanly). Full regression
+(`typecheck`/`lint`/`test` 62/62/`build`) passes, and both this and the
+owner-protection slice's throwaway fixtures were cleaned up with a
+zero-residue confirmation. See `docs/DECISIONS_NEEDED.md` decision #4
+and `docs/TESTING.md` for detail.
 
 ## Phase 4 — artist development (blocked)
 
