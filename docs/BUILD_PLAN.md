@@ -529,18 +529,49 @@ and `docs/TESTING.md` for detail.
 Blocked on eligibility criteria, plan structure, booking limits, milestone
 and release-approval rules.
 
-## Phase 5 — radio & digital media (blocked)
+## Phase 5 — radio & digital media (blocked on radio only)
 
-Blocked on the actual broadcast schedule, rotation rules, Airtime Pro API
-capability confirmation, and the digital media franchise list/targets.
+Still blocked on the actual broadcast schedule, rotation rules, and
+Airtime Pro API capability confirmation (decision #9, still open —
+needs verifying against the real account, not assumed).
 
-## Phase 6 — live events & financial operations (blocked)
+**Digital media's decisions are now resolved (2026-12-17, decision
+#11)**, ahead of this phase actually starting — nothing built yet,
+this just pre-records the policy for when it does: the franchise/
+content-series list stays flexible and user-defined in the app (no
+fixed seeded list); weekly content targets are configurable per
+franchise/platform, not one company-wide number; target platforms are
+Instagram/TikTok/YouTube, with the platform list itself staying
+extensible rather than hardcoded to just those three; and
+rights/consent approval already happens outside this app before
+anything is posted, so no in-app consent-tracking feature is needed.
 
-Blocked on budget categories/approval thresholds and the financial
-source-of-truth decision (operational tracking vs. accounting system of
-record) — this one gates every dashboard number the business will
-eventually want to trust, so it should be resolved early even though the
-feature itself is scheduled late.
+## Phase 6 — live events & financial operations (not started — decisions resolved)
+
+**Both of this phase's blocking decisions are now resolved
+(2026-12-17)**, ahead of the phase actually starting — nothing built
+yet, this just pre-records the policy:
+- **Decision #10 (live events)**: budget categories are Venue,
+  Talent, Production/AV, Marketing, Staffing (five fixed categories).
+  Approval thresholds, crew pay structure, and the equipment cost
+  model are all explicitly owner-chosen to be **configurable within
+  the app at use time**, not a single hardcoded business rule — e.g.
+  the approval-dollar-threshold should be an admin-adjustable setting,
+  crew pay should offer several selectable structures rather than
+  forcing one model, and equipment costs get decided per-event when
+  the feature is actually used.
+- **Decision #12 (financial source of truth)**: DISCO OS itself is
+  the financial source of truth (not a separate accounting system;
+  Square remains the record of what actually happened for bookings/
+  payments as transactions per decision #13 — this is about reporting
+  authority). USD only. Square already handles sales tax and
+  invoicing/invoice numbering — neither is modeled in DISCO OS's own
+  reporting. Reporting period is calendar month / calendar year.
+  Revenue recognition is cash basis (counts the moment a payment is
+  received via Square, not when the service is delivered).
+
+This phase is still scheduled after Phases 4–5 per the build order —
+resolving its decisions early doesn't move it up the queue on its own.
 
 ## Phase 7 — integrations, background jobs, client portal (blocked)
 
