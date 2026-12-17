@@ -1501,6 +1501,97 @@ tests), and `npm run build` (new `/dashboard/releases`,
 `/dashboard/releases/[id]`, `/dashboard/releases/new` routes alongside
 every existing route, unchanged) all pass.
 
+## Master Calendar / deadlines / reminder engine (2026-12-17)
+
+Continuing on `claude/release-programme-calendar`. Four pieces, each
+live-verified against the dev Supabase project (`ombmewirkwqssvfjehxe`)
+with throwaway fixtures, cleaned up with a zero-residue confirmation
+after every run — same methodology as every prior slice in this file.
+
+**Schema (priority/dates/progress/milestone/dependencies/approval)**:
+`task_dependencies` positive insert; cross-org rejection — found a real
+bug here (`set_task_dependency_org()`'s two separate `select...into`
+lookups were themselves subject to the caller's own `tasks_select` RLS,
+since the function isn't `SECURITY DEFINER`, so a cross-org
+`depends_on_task_id` was invisible and misreported as "task does not
+exist" instead of the real "does not belong to organization" error;
+fixed by switching to an `EXISTS` check scoped to the known-good side,
+mirroring `validate_release_item_links()`'s precedent — confirmed
+before/after); cross-org select isolation; self-dependency
+check-constraint rejection; `anon` denial; `enforce_task_approval`
+negative (non-approver blocked, exact error message) and positive
+(approver succeeds, `approved_by`/`approved_at` set);
+`enforce_project_completion_requires_tasks_resolved` negative (blocked
+while a task is unresolved) and positive; the `tasks_progress_range`
+check constraint.
+
+**Reminder engine (`pg_cron`)**: full task-reminder computation (7d/3d/
+1d/overdue/escalated, correctly skipping already-past offsets); full
+release-item-reminder computation (7d/3d/1d/1h) — one test setup
+mistake caught and corrected mid-test (a `planned_at` only 30 minutes
+out correctly produced zero reminders, since even the "1 hour before"
+point was already past; not a bug, the test fixture was wrong); real
+delivery into `notifications` via `deliver_due_reminders()` (actual
+rows with correct type/body text, not mocked); recompute-on-resolve
+(marking a task `done` stops further reminders without disturbing
+already-delivered history); RLS isolation (non-manager recipient can't
+see another user's reminders; manager/owner sees all); delete-cleanup
+trigger; full retry/give-up lifecycle (5 failed delivery attempts
+against a deliberately-nonexistent entity correctly reached
+`attempt_count = 5` and set `cancelled_at`, confirmed no further
+attempts on a 6th call). Found and fixed a real bug during this
+verification: an initial `revoke execute ... from anon, authenticated`
+on the three directly-RPC-callable functions was insufficient —
+confirmed live that a simulated `authenticated` session could still
+call `deliver_due_reminders()` afterward — because Postgres grants
+`EXECUTE` to `PUBLIC` on function creation and every role is implicitly
+a member of `PUBLIC`; the corrected `revoke ... from public` was
+re-tested live and now correctly fails with `42501`.
+
+**Projects/Tasks UI** (new fields, dependency picker, approval-gated
+status `<select>` mirroring the releases page's own `canApprove`/
+`isAwaitingApproval`/`APPROVAL_GATED_STATUSES` pattern): rather than
+drive this through a browser (see the gap noted below), each server
+action's exact write shape was run directly via SQL with simulated JWT
+claims — project update with `priority`/`start_date`/
+`target_completion_date`; task update with `priority`/`progress`/
+`is_milestone`/`blocked_reason`; `task_dependencies` insert and delete;
+the approval gate's negative (staff denied, same trigger as above) and
+positive (owner succeeds) paths through the exact field set the task
+detail page's form now sends.
+
+**Accountability dashboard**: each section's filter query (overdue —
+`due_date < today`; upcoming — `due_date` within the next 7 days;
+delayed projects — `target_completion_date` in the past and status not
+`completed`/`archived`; pending approvals — `approval_required` and not
+yet approved) run directly against throwaway fixtures and confirmed to
+return exactly the expected rows, no more and no fewer; each quick
+action's write (reassign/update-deadline/record-delay-reason) confirmed
+to land correctly.
+
+**Master Calendar view tabs**: the release/radio/live `item_type`
+filters each confirmed to return exactly their own item and nothing
+from the other two categories; the new Studio Sessions tab's
+bookings-with-contact-name join confirmed to return the expected row
+for a fixture booking.
+
+`npm run typecheck`, `npm run lint`, `npm test` (**59/59**, unchanged —
+no new pure-logic helper code was added that warranted new unit tests
+this slice), and `npm run build` all pass, run after every piece above,
+zero regressions each time.
+
+**Known gap, reported honestly rather than skipped silently**: the
+Playwright browser E2E suite (`npm run test:e2e`) needs
+`SUPABASE_SERVICE_ROLE_KEY` to create its throwaway sign-in user (see
+`tests/e2e/global-setup.ts`) — that secret is not present in the
+container this slice was built in, so it was not run. The RLS/trigger/
+query-correctness coverage above is real and live, against the actual
+dev database, not a mock or a read-and-assume — but it does not
+exercise the new UI through an actual browser (clicking through forms,
+seeing the rendered badges/tabs, following redirects) the way
+`releases.spec.ts` did for the previous slice. See
+`docs/DECISIONS_NEEDED.md` decision #32.
+
 ## What "tested" does not mean yet
 
 Session-length/inactivity policy and branded UI are still open per

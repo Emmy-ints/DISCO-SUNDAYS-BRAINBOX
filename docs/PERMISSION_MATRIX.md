@@ -162,12 +162,26 @@ default, configurable per organization from Account Security. Reads and
 sign-in are never gated by this. See `docs/MFA.md` for the full design and
 why this default was chosen.
 
-## Calendar (Phase 2 slice 3, part 3)
+## Calendar (Phase 2 slice 3, part 3; tabs added decision #32)
 
-No new table or policy. `/dashboard/calendar` reads `tasks.due_date`
-through the existing `tasks_select` RLS policy (every role except
-`client`/`artist` — see "Projects + tasks" above), so a `client` or
-`artist` sees an empty calendar, same as the projects/tasks list pages.
+`/dashboard/calendar` reads `tasks.due_date` through the existing
+`tasks_select` RLS policy (every role except `client`/`artist` — see
+"Projects + tasks" above), so a `client` or `artist` sees an empty
+calendar, same as the projects/tasks list pages. The **view tabs**
+added in decision #32 add no new table or policy either — each tab is
+a different filter over a source that already has its own RLS, and the
+tab itself is only offered in the nav when the caller's role can
+actually read that source:
+
+| Tab | Source | Who sees it |
+| --- | --- | --- |
+| Master | Everything below, merged | Everyone with calendar access |
+| Projects & Deadlines | `tasks` | Every role except `client`/`artist` |
+| My Tasks | `tasks` filtered to `assignee_id = auth.uid()` | Same as above |
+| Release & Programme | `release_programme_items`, `item_type` not radio/live | `canReadWriteReleases` roles, flag on |
+| Radio | `release_programme_items` filtered `item_type = 'radio_programming'` | Same as Release & Programme |
+| Live Events | `release_programme_items` filtered `item_type = 'live_event'` | Same as Release & Programme |
+| Studio Sessions | `bookings` (read-only Square mirror) | `canReadWriteContacts` roles (same gate as `/dashboard/bookings`) |
 
 ## Release & Programme Calendar (decision #31)
 
@@ -191,6 +205,57 @@ RLS — no separate policy for the calendar integration itself. See
 RLS verification (role-based insert/select/delete denial, cross-tenant
 isolation, approval-trigger denial/allowal, cross-org link-validation
 denial, notification fan-out to the correct approver set).
+
+## Deadlines, milestones, dependencies & approval (decision #32)
+
+Additive columns on `projects`/`tasks` (`priority`, `progress`,
+`is_milestone`, `start_date`/`target_completion_date`,
+`approval_required`/`approved_by`/`approved_at`, `blocked_reason`) plus a
+new `task_dependencies` table — no change to the read/write/delete role
+split documented under "Projects / tasks" above, since these are just
+more fields and one more table on the same two entities.
+
+| Rule | Enforcement |
+| --- | --- |
+| `task_dependencies` read/write | Same role split as `tasks` (every role except `client`/`artist`); a trigger rejects a `depends_on_task_id` in a different organization than `task_id` |
+| Moving an `approval_required` task to `done` | New, narrower permission `TASK_APPROVE_ROLES` (`owner`/`org_admin`/`division_manager` — same set as `RELEASE_APPROVE_ROLES`), enforced by a `BEFORE UPDATE` trigger (`enforce_task_approval`), not only hidden in the UI |
+| Moving a project to `completed` while any task is unresolved | Blocked by a `BEFORE UPDATE` trigger (`enforce_project_completion_requires_tasks_resolved`) for every role — not role-gated, just date-independent: a project's end date passing never auto-completes it or bypasses this check |
+| "Blocked" status shown in the UI | Computed in application code only (`blocked_reason is not null OR any dependency isn't done/cancelled`) — never stored, so it can't drift out of sync with the dependency graph |
+
+## Reminder/notification delivery engine (decision #32)
+
+New `scheduled_reminders` table, computed by triggers on `tasks`/
+`release_programme_items` and delivered into the existing
+`notifications` table by a `pg_cron` job every 5 minutes — no app-facing
+write path at all.
+
+| Role | `scheduled_reminders` |
+| --- | --- |
+| The reminder's own `recipient_id` | Read only |
+| `owner`, `org_admin`, `division_manager` | Read every reminder in their organization (oversight) |
+| Everyone else | No access |
+
+No role, including `owner`, can insert/update/delete this table through
+the API — rows are written only by the `SECURITY DEFINER` compute/deliver
+functions, and `EXECUTE` on those functions is revoked from `PUBLIC`
+(not just `anon`/`authenticated` — Postgres grants `EXECUTE` to `PUBLIC`
+by default and every role is implicitly a member of it, so revoking only
+from the named roles would have left them callable anyway; this was
+found and fixed live, see `docs/TESTING.md`), so they can't be invoked
+directly over PostgREST either — only `pg_cron`'s own job-owner role and
+the `postgres`/service-role admin bypass this, by design.
+
+## Accountability dashboard (decision #32)
+
+`/dashboard/accountability` adds no new table or policy — it's a
+different lens on `tasks`/`projects`/`release_programme_items`, each
+still governed by its own existing RLS above.
+
+| Section | Who sees it |
+| --- | --- |
+| My tasks | Anyone with task read access (every role except `client`/`artist`) — scoped to their own `assignee_id` |
+| Overdue tasks / upcoming deadlines / delayed projects / pending approvals (org-wide) | `TASK_APPROVE_ROLES` only (`owner`/`org_admin`/`division_manager`) |
+| Quick actions (reassign / update deadline / record delay reason) | Same `TASK_APPROVE_ROLES` gate at the action layer — not a new DB-level restriction, since any role with task write access could already make the same edits one at a time from the task detail page; this page just offers a faster path for managers specifically |
 
 ## Open for later phases
 

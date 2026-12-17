@@ -437,15 +437,40 @@ record) — none of these should be guessed.
   buy richer interaction at the cost of a second UI paradigm alongside the
   other 95% of the app. Extended the existing server-rendered calendar
   grid instead — zero new dependencies, zero licensing cost.
-- **Not yet built, pending the owner's "Master Calendar" scope expansion
-  (2026-12-17)**: a unified Master Calendar view across tasks/releases/
-  bookings/radio/live events; project/task priority, dependencies,
-  progress tracking, and milestone modeling; a real (cron-backed)
-  deadline-reminder and escalation engine, since no scheduled-job
-  infrastructure exists anywhere in this app yet (tracked under Phase 7
-  below); and an accountability/overdue-work management dashboard. See
-  the architecture proposal recorded against this request for the
-  phased plan.
+- **Master Calendar / deadlines / reminder engine, owner-directed
+  (2026-12-17) — now built**, continuing on the same
+  `claude/release-programme-calendar` branch: project/task priority,
+  start/target-completion dates, progress, milestone flag, informational
+  dependencies, and a database-enforced approval gate for tasks
+  (mirroring the Release & Programme Calendar's own approval trigger);
+  a real, live-verified `pg_cron`-backed reminder/escalation engine
+  (7/3/1-day and overdue/escalated offsets, delivering into the
+  existing `notifications` table, retry up to 5 attempts before giving
+  up) — the first scheduled-job infrastructure this app has, chosen
+  specifically to avoid any new paid service or Vercel Cron's Hobby-plan
+  frequency limits; an accountability dashboard
+  (`/dashboard/accountability`) surfacing overdue tasks, upcoming
+  deadlines, delayed projects, and pending approvals org-wide for
+  managers, with quick reassign/update-deadline/record-delay-reason
+  actions; and Master Calendar view tabs (Master, Release & Programme,
+  Projects & Deadlines, Studio Sessions, Radio, Live Events, My Tasks)
+  extending the same server-rendered grid additively, with Radio/Live
+  Events reusing the existing `release_programme_items.item_type`
+  values rather than new tables. Every new piece live-verified against
+  the dev Supabase project with throwaway fixtures (RLS, triggers,
+  the exact write shapes the new server actions send, each dashboard/
+  calendar filter query); `npm run typecheck`/`lint`/`test`
+  (59/59 unit tests)/`build` all pass with no regressions. The
+  Playwright browser E2E suite was **not** run this slice — it needs
+  `SUPABASE_SERVICE_ROLE_KEY`, which isn't present in the container this
+  was built in — flagged honestly rather than skipped silently; see
+  `docs/DECISIONS_NEEDED.md` decision #32, `docs/FEATURE_REGISTER.md`,
+  `docs/PERMISSION_MATRIX.md`, and `docs/TESTING.md`. Still not built:
+  email delivery for reminders (no email-sending integration exists
+  anywhere in this app) and the 2027 recurring-scheduling-template
+  engine (explicitly deferred by the owner, unchanged from decision
+  #31). Not yet merged to `claude/disco-os-foundation`, not deployed to
+  production — pending separate authorization.
 
 ## Phase 4 — artist development (blocked)
 
@@ -467,8 +492,14 @@ feature itself is scheduled late.
 
 ## Phase 7 — integrations, background jobs, client portal (blocked)
 
-Blocked on choosing a job runtime (none evaluated yet) and the client
-sharing/portal policy.
+Blocked on choosing a general-purpose job runtime (decision #17, still
+open) and the client sharing/portal policy. **Narrow exception
+(2026-12-17)**: the Master Calendar slice's reminder-delivery engine
+needed one specific scheduled job and used `pg_cron` for it — zero new
+cost, already bundled with Supabase — rather than wait on a
+general-purpose runtime decision that has nothing else to run yet.
+This doesn't resolve decision #17 itself; a future background-job need
+unrelated to reminders still needs that broader choice made.
 
 ## Phase 8 — AI, automation, reporting at scale (not started)
 
