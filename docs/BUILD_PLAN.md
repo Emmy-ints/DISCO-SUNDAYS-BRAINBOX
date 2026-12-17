@@ -529,11 +529,26 @@ and `docs/TESTING.md` for detail.
 Blocked on eligibility criteria, plan structure, booking limits, milestone
 and release-approval rules.
 
-## Phase 5 — radio & digital media (blocked on radio only)
+## Phase 5 — radio & digital media (not started — decisions resolved)
 
-Still blocked on the actual broadcast schedule, rotation rules, and
-Airtime Pro API capability confirmation (decision #9, still open —
-needs verifying against the real account, not assumed).
+**Radio's decision is now resolved (2026-12-17, decision #9) — by
+direct technical verification against the real, live account, not
+another assumption.** Radio Drops (`discosundays-radio-drops.base44.app`)
+is confirmed to be just a front-end player, as the owner said — but
+its own JS bundle streams directly from Airtime Pro
+(`discosundaysradio.airtime.pro`), so the original Airtime Pro
+assumption this row had previously doubted turns out to be correct
+after all. That live account exposes a public, no-auth JSON API
+(`/api/live-info`, `/api/week-info`) that was read directly: time
+zone `America/New_York`; a 24/7 broadcast with a daily named
+"Disco Sundays Radio" block every day 12:04pm–2:04pm ET and an
+"Auto DJ Show" filling every other hour; real Radio Drop files
+(~10–12 second MP3 clips, 320kbps/44.1kHz stereo); Radio Drops
+interspersed between full tracks during Auto DJ hours; and that same
+public API is the monitoring source — no separate tool needed.
+Owner-directed scope for when this phase actually starts: a
+read-only now-playing/schedule view in DISCO OS polling that public
+API, not catalog management. Nothing built yet.
 
 **Digital media's decisions are now resolved (2026-12-17, decision
 #11)**, ahead of this phase actually starting — nothing built yet,
